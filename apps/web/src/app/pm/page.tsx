@@ -15,6 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Slash } from "@/components/ui/slash";
 import { formatRON } from "@/lib/format";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { PmHomeMobile } from "@/components/mobile/pm-home";
 
 const dateFormatter = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 const eyebrowFormatter = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
@@ -44,6 +46,10 @@ function KpiCell({ label, children, onClick, tint }: { label: string; children: 
 }
 
 export default function PmDashboardPage() {
+  return useIsMobile() ? <PmHomeMobile greeting={greeting()} /> : <PmDashboardDesktop />;
+}
+
+function PmDashboardDesktop() {
   const { user } = useAuth();
   const scope = useScope();
   const { data: summary, isLoading: summaryLoading } = useAdminSummary(scope?.ownerId ?? undefined);

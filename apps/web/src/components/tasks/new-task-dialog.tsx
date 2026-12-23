@@ -20,7 +20,16 @@ function splitName(fullName: string): { firstName: string; lastName: string } {
   return { firstName: parts[0], lastName: parts.slice(1).join(" ") || parts[0] };
 }
 
-export function NewTaskDialog({ role, triggerClassName }: { role: "PM" | "OWNER"; triggerClassName?: string }) {
+export function NewTaskDialog({
+  role,
+  triggerClassName,
+  trigger,
+}: {
+  role: "PM" | "OWNER";
+  triggerClassName?: string;
+  /** Replaces the default "+ New task" button. */
+  trigger?: React.ReactElement;
+}) {
   const [open, setOpen] = useState(false);
   const { data: owners } = useOwners();
   const create = useCreateTask();
@@ -112,7 +121,7 @@ export function NewTaskDialog({ role, triggerClassName }: { role: "PM" | "OWNER"
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button className={triggerClassName}>+ New task</Button>} />
+      <DialogTrigger render={trigger ?? <Button className={triggerClassName}>+ New task</Button>} />
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>New task</DialogTitle>

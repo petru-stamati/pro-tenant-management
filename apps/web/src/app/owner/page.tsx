@@ -18,6 +18,8 @@ import { Slash } from "@/components/ui/slash";
 import { StatusChip, apartmentStatusTone, apartmentStatusLabel } from "@/components/status-chip";
 import { formatEUR, formatRON, dateFormatter } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { OwnerHomeMobile } from "@/components/mobile/owner-home";
 
 function monthKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -25,6 +27,10 @@ function monthKey(d: Date) {
 const monthLabelFormatter = new Intl.DateTimeFormat("en-GB", { month: "short" });
 
 export default function OwnerDashboardPage() {
+  return useIsMobile() ? <OwnerHomeMobile /> : <OwnerDashboardDesktop />;
+}
+
+function OwnerDashboardDesktop() {
   const { user } = useAuth();
   const { data: summary, isLoading: summaryLoading } = useOwnerSummary(user?.ownerId ?? undefined);
   const { data: apartments } = useApartments({ ownerId: user?.ownerId ?? undefined });
