@@ -8,7 +8,9 @@ services:
     # --include=dev: NODE_ENV=production is set below and applies during the
     # build step too, which makes a plain `npm install` skip devDependencies —
     # but the build itself needs dev tools (nest, tsc, prisma) to run at all.
-    buildCommand: npm install --include=dev && npm run build --workspace=@pro-tenant/db && npm run build --workspace=@pro-tenant/api
+    # Database migrations and the permission seed run here, once per deploy. They used to
+    # run in startCommand, which the free plan repeats every time it wakes from sleep.
+    buildCommand: npm install --include=dev && npm run build --workspace=@pro-tenant/db && npm run build --workspace=@pro-tenant/api && npx prisma migrate deploy --config packages/db/prisma.config.ts && npm run db:seed --workspace=@pro-tenant/db
     # --config (not --schema): Prisma 7 reads datasource.url from
     # prisma.config.ts, which is only auto-discovered from its own
     # directory — pointing at the schema file alone isn't enough.
@@ -18,7 +20,7 @@ services:
     # newly-added permission (e.g. tasks:read) would otherwise sit unused in
     # production until someone remembered to run the seed manually — Shell
     # access isn't available on the free instance type anyway.
-    startCommand: npx prisma migrate deploy --config packages/db/prisma.config.ts && npm run db:seed --workspace=@pro-tenant/db && npm run start --workspace=@pro-tenant/api
+    startCommand: npm run start --workspace=@pro-tenant/api
     healthCheckPath: /v1/health
     envVars:
       - key: NODE_ENV

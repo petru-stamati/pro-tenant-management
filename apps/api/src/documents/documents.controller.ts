@@ -21,6 +21,12 @@ import { RequirePermission } from '../common/decorators/require-permission.decor
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
 
+/** Header values must be ASCII; Romanian file names (ș, ț) would otherwise fail the whole download. */
+export function contentDisposition(fileName: string): string {
+  const ascii = fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+}
+
 @Controller('documents')
 export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
@@ -39,11 +45,21 @@ export class DocumentsController {
 
   @Get(':id/download')
   @RequirePermission('documents:read')
-  async download(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Res() res: Response) {
-    const { buffer, fileName, mimeType } = await this.documents.downloadBuffer(user, id);
+  async download(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Query('size') size: string | undefined,
+    @Res() res: Response,
+  ) {
+    const thumb = size === 'thumb';
+    const { buffer, fileName, mimeType } = thumb
+      ? await this.documents.downloadThumbnail(user, id)
+      : await this.documents.downloadBuffer(user, id);
     res.set({
       'Content-Type': mimeType,
-      'Content-Disposition': `attachment; filename="${fileName}"`,
+      'Content-Disposition': contentDisposition(fileName),
+      // A stored file never changes under the same id, so previews can be kept by the browser.
+      ...(thumb ? { 'Cache-Control': 'private, max-age=604800' } : {}),
     });
     res.send(buffer);
   }

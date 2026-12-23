@@ -34,6 +34,10 @@ export class LocalStorageService implements StorageService {
     return readFile(target);
   }
 
+  async readIfExists(s3Key: string): Promise<Buffer | null> {
+    return (await this.fileExists(s3Key)) ? readFile(this.pathFor(s3Key)) : null;
+  }
+
   async fileExists(s3Key: string): Promise<boolean> {
     try {
       await stat(this.pathFor(s3Key));

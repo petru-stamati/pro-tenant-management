@@ -10,6 +10,7 @@ import { paginate, skipTake } from '../common/pagination';
 import { CreateUploadUrlDto } from './dto/create-upload-url.dto';
 import { ListDocumentsDto } from './dto/list-documents.dto';
 import { AssignInvoiceDto } from './dto/assign-invoice.dto';
+import { makeThumbnail, thumbnailKey } from './thumbnail';
 
 @Injectable()
 export class DocumentsService {
@@ -167,6 +168,8 @@ export class DocumentsService {
   async receiveUpload(user: AuthenticatedUser, id: string, buffer: Buffer) {
     const document = await this.assertExistsScoped(user, id);
     await this.storage.writeFile(document.s3Key, buffer);
+    // Prepare the small version now so the first person to browse doesn't wait for it.
+    if (document.mimeType?.startsWith('image/')) void this.buildThumbnail(document.s3Key, buffer);
     return this.prisma.client.document.update({ where: { id }, data: { sizeBytes: buffer.length } });
   }
 
@@ -192,6 +195,33 @@ export class DocumentsService {
     this.logger.log(`downloadBuffer: document "${id}" found, s3Key="${document.s3Key}" — reading from storage`);
     const buffer = await this.storage.readFile(document.s3Key);
     return { buffer, fileName: document.fileName, mimeType: document.mimeType };
+  }
+
+  /** A small preview of an image document. Same access rules as the download itself. */
+  async downloadThumbnail(user: AuthenticatedUser, id: string) {
+    const document = await this.scopedFind(user, id);
+    if (!document) throw new NotFoundException('Document not found');
+    if (!document.mimeType.startsWith('image/')) return this.downloadBuffer(user, id);
+
+    const cached = await this.storage.readIfExists(thumbnailKey(document.s3Key));
+    if (cached) return { buffer: cached, fileName: document.fileName, mimeType: 'image/webp' };
+
+    const original = await this.storage.readFile(document.s3Key);
+    const small = await this.buildThumbnail(document.s3Key, original);
+    return { buffer: small ?? original, fileName: document.fileName, mimeType: small ? 'image/webp' : document.mimeType };
+  }
+
+  /** Writes the preview next to the original. The original is only ever read. */
+  private async buildThumbnail(s3Key: string, original: Buffer): Promise<Buffer | null> {
+    try {
+      const small = await makeThumbnail(original);
+      await this.storage.writeFile(thumbnailKey(s3Key), small);
+      return small;
+    } catch (err) {
+      // e.g. a HEIC file the image library can't decode — show the original instead.
+      this.logger.warn(`No thumbnail for "${s3Key}": ${(err as Error).message}`);
+      return null;
+    }
   }
 
   async newVersion(id: string, dto: CreateUploadUrlDto, uploadedBy: AuthenticatedUser) {

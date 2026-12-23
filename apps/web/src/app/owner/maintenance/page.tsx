@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMaintenanceRequests } from "@/hooks/use-maintenance";
 import { StatusChip } from "@/components/status-chip";
 import { dateFormatter } from "@/lib/format";
+import { recordKeys, useScoped } from "@/lib/scope-context";
 
 const STATUS_LABEL: Record<string, string> = {
   REPORTED: "Reported",
@@ -28,7 +29,8 @@ const STATUS_TONE: Record<string, "open" | "progress" | "done" | "unpaid"> = {
 };
 
 export default function OwnerMaintenancePage() {
-  const { data: requests, isLoading } = useMaintenanceRequests();
+  const { data: allRequests, isLoading } = useMaintenanceRequests();
+  const requests = useScoped(allRequests, recordKeys);
 
   return (
     <div className="mx-auto max-w-[1000px]">

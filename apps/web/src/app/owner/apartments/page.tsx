@@ -5,9 +5,11 @@ import { useApartments } from "@/hooks/use-apartments";
 import { StatusChip, apartmentStatusTone, apartmentStatusLabel } from "@/components/status-chip";
 import { ApartmentThumbnail } from "@/components/apartment-thumbnail";
 import { formatEUR } from "@/lib/format";
+import { apartmentKeys, useScoped } from "@/lib/scope-context";
 
 export default function OwnerApartmentsPage() {
-  const { data: apartments, isLoading } = useApartments();
+  const { data: all, isLoading } = useApartments();
+  const apartments = useScoped(all, apartmentKeys);
 
   return (
     <div className="mx-auto max-w-[1200px]">
@@ -27,7 +29,7 @@ export default function OwnerApartmentsPage() {
               className="overflow-hidden rounded-[14px] border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
             >
               <div className="relative h-[210px] overflow-hidden">
-                <ApartmentThumbnail apartmentId={apt.id} coverDocumentId={apt.coverDocumentId} />
+                <ApartmentThumbnail documentId={apt.thumbnailDocumentId} />
                 <span className="absolute top-2.5 right-2.5">
                   <StatusChip tone={apartmentStatusTone(apt.status)}>{apartmentStatusLabel(apt.status)}</StatusChip>
                 </span>

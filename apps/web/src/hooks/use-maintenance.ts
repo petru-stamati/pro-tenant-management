@@ -80,7 +80,7 @@ export interface MaintenanceComment {
 
 export function useMaintenanceRequests(params: { apartmentId?: string; status?: string; enabled?: boolean } = {}) {
   const { enabled = true, ...filters } = params;
-  const query = new URLSearchParams({ pageSize: "50" });
+  const query = new URLSearchParams({ pageSize: "100" });
   if (filters.apartmentId) query.set("apartmentId", filters.apartmentId);
   if (filters.status) query.set("status", filters.status);
   return useQuery({

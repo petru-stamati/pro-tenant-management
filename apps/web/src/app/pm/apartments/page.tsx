@@ -6,7 +6,7 @@ import { LayoutGridIcon, ListIcon } from "lucide-react";
 import { useApartments } from "@/hooks/use-apartments";
 import { useOwners } from "@/hooks/use-owners";
 import { useApartmentInvoices } from "@/hooks/use-apartment-invoices";
-import { useScope } from "@/lib/scope-context";
+import { useInScope, useScope } from "@/lib/scope-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,13 +22,18 @@ type ViewMode = "grid" | "list";
 export default function ApartmentsPage() {
   const scope = useScope();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
-  const [ownerFilter, setOwnerFilter] = useState<string>(scope?.ownerId ?? "ALL");
+  // The page's dropdown and the sidebar switcher are one and the same choice.
+  const ownerFilter = scope?.ownerId ?? "ALL";
+  const setOwnerFilter = (value: string) => scope?.setOwnerId(value === "ALL" ? null : value);
   const [search, setSearch] = useState("");
   const [view, setView] = useState<ViewMode>("grid");
-  const { data: apartments, isLoading } = useApartments({
-    status: statusFilter === "ALL" ? undefined : statusFilter,
-    ownerId: ownerFilter === "ALL" ? undefined : ownerFilter,
-  });
+  const { data: all, isLoading } = useApartments();
+  const inScope = useInScope();
+  // Filtered here rather than asked for again, so picking an owner is instant.
+  const apartments = useMemo(
+    () => all && { ...all, data: all.data.filter((a) => inScope(a)) },
+    [all, inScope],
+  );
   const { data: owners } = useOwners();
   const { data: outstandingInvoices } = useApartmentInvoices({ outstandingOnly: true });
 
@@ -43,8 +48,12 @@ export default function ApartmentsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (apartments?.data ?? []).filter((a) => !q || a.name.toLowerCase().includes(q) || a.city.toLowerCase().includes(q));
-  }, [apartments, search]);
+    return (apartments?.data ?? []).filter(
+      (a) =>
+        (statusFilter === "ALL" || a.status === statusFilter) &&
+        (!q || a.name.toLowerCase().includes(q) || a.city.toLowerCase().includes(q)),
+    );
+  }, [apartments, search, statusFilter]);
 
   const counts = useMemo(() => {
     const data = apartments?.data ?? [];
@@ -143,7 +152,7 @@ export default function ApartmentsPage() {
                 className="overflow-hidden rounded-[16px] border border-border bg-card shadow-sm transition-shadow hover:shadow-[0_8px_24px_rgba(20,23,15,.08)]"
               >
                 <div className="relative h-[168px] overflow-hidden">
-                  <ApartmentThumbnail apartmentId={apt.id} coverDocumentId={apt.coverDocumentId} />
+                  <ApartmentThumbnail documentId={apt.thumbnailDocumentId} />
                   <span className="absolute top-2.5 right-2.5">
                     <StatusChip tone={apartmentStatusTone(apt.status)}>{apartmentStatusLabel(apt.status)}</StatusChip>
                   </span>

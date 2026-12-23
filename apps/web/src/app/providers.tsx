@@ -10,7 +10,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { staleTime: 30_000, retry: 1 },
+          // Data already on screen is shown at once when you come back to a page; it is
+          // refreshed in the background once it is over a minute old.
+          queries: { staleTime: 60_000, gcTime: 30 * 60_000, retry: 1 },
         },
       }),
   );

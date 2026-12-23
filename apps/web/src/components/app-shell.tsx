@@ -24,7 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { useScope, ScopeProvider } from "@/lib/scope-context";
+import { apartmentKeys, useScope, useScoped, ScopeProvider } from "@/lib/scope-context";
 import { useLatestExchangeRate } from "@/hooks/use-exchange-rate";
 import { useOpenItems } from "@/hooks/use-open-items";
 import { useApartments } from "@/hooks/use-apartments";
@@ -87,7 +87,8 @@ function ContextSwitcher({ role }: { role: Role }) {
   const scope = useScope();
   const [open, setOpen] = useState(false);
   const { data: owners } = useOwners(undefined, { enabled: role === "pm" });
-  const { data: apartments } = useApartments(role === "pm" ? { ownerId: scope?.ownerId ?? undefined } : {});
+  const { data: apartments } = useApartments();
+  const scopedApartments = useScoped(apartments, apartmentKeys);
 
   if (role === "tenant") {
     const apt = apartments?.data[0];
@@ -119,7 +120,7 @@ function ContextSwitcher({ role }: { role: Role }) {
 
   const subtitle =
     role === "pm"
-      ? `${apartments?.meta.total ?? "…"} units · ${owners?.meta.total ?? "…"} owners`
+      ? `${scopedApartments?.data.length ?? "…"} units · ${owners?.meta.total ?? "…"} owners`
       : `${apartments?.meta.total ?? "…"} units`;
 
   const options =
@@ -315,9 +316,8 @@ function AppShellInner({ role, children }: { role: Role; children: React.ReactNo
   const { openItems } = useOpenItems(role === "owner" ? "OWNER" : "PM");
   const scope = useScope();
 
-  const { data: apartments } = useApartments(
-    role === "pm" ? { ownerId: scope?.ownerId ?? undefined } : { enabled: role === "owner" },
-  );
+  const { data: allApartments } = useApartments({ enabled: role !== "tenant" });
+  const apartments = useScoped(allApartments, apartmentKeys);
   const { data: owners } = useOwners(undefined, { enabled: role === "pm" });
   const { data: tenants } = useTenants(undefined, { enabled: role === "pm" });
 
@@ -349,7 +349,7 @@ function AppShellInner({ role, children }: { role: Role; children: React.ReactNo
   const groups = navConfig(role, {
     openTasks,
     openMaintenance,
-    apartments: apartments?.meta.total ?? 0,
+    apartments: apartments?.data.length ?? 0,
     owners: owners?.meta.total ?? 0,
     tenants: tenants?.meta.total ?? 0,
   });

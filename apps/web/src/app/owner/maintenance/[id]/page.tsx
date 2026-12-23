@@ -10,7 +10,7 @@ import {
   useCreateComment,
 } from "@/hooks/use-maintenance";
 import { downloadDocument } from "@/hooks/use-documents";
-import { useDocumentBlobUrl } from "@/hooks/use-document-blob-url";
+import { useThumbnail } from "@/hooks/use-thumbnail";
 import { useLatestExchangeRate } from "@/hooks/use-exchange-rate";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,9 +37,10 @@ const STATUS_LABEL: Record<string, string> = {
 // The ≈EUR figures shown alongside them are a reference conversion at
 // today's BNR rate, not the source of truth.
 function PhotoThumb({ documentId, fileName }: { documentId: string; fileName: string }) {
-  const { url, failed } = useDocumentBlobUrl(documentId);
+  const { ref, url, failed } = useThumbnail<HTMLButtonElement>(documentId);
   return (
     <button
+      ref={ref}
       type="button"
       onClick={() => downloadDocument(documentId, fileName)}
       className="relative aspect-square overflow-hidden rounded-[10px] border border-border bg-muted"

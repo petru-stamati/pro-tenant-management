@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ImagePlusIcon, Trash2Icon } from "lucide-react";
 import { downloadDocument, useDeleteDocument, useUploadDocument } from "@/hooks/use-documents";
 import { useDocumentBlobUrl } from "@/hooks/use-document-blob-url";
+import { useThumbnail } from "@/hooks/use-thumbnail";
 import type { MaintenanceRequestDetail } from "@/hooks/use-maintenance";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -14,9 +15,10 @@ type Photo = NonNullable<MaintenanceRequestDetail["documents"]>[number];
 
 function Thumb({ photo, onOpen }: { photo: Photo; onOpen: () => void }) {
   const isImage = photo.mimeType?.startsWith("image/") ?? true;
-  const { url, failed } = useDocumentBlobUrl(isImage ? photo.id : undefined);
+  const { ref, url, failed } = useThumbnail<HTMLButtonElement>(isImage ? photo.id : undefined);
   return (
     <button
+      ref={ref}
       type="button"
       onClick={isImage ? onOpen : () => downloadDocument(photo.id, photo.fileName).catch(() => toast.error("Download failed"))}
       title={photo.fileName}

@@ -10,6 +10,7 @@ import { StatusChip } from "@/components/status-chip";
 import { Slash } from "@/components/ui/slash";
 import { dateFormatter, formatRON } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { recordKeys, useScoped } from "@/lib/scope-context";
 
 const STATUS_LABEL: Record<string, string> = {
   REPORTED: "Reported",
@@ -98,7 +99,8 @@ function MaintenanceCard({ r, basePath }: { r: MaintenanceRequestSummary; basePa
 }
 
 export default function MaintenancePage() {
-  const { data: requests, isLoading } = useMaintenanceRequests();
+  const { data: allRequests, isLoading } = useMaintenanceRequests();
+  const requests = useScoped(allRequests, recordKeys);
   const [view, setView] = useState<"board" | "list">("board");
   const [showArchived, setShowArchived] = useState(false);
 

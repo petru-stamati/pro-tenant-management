@@ -13,6 +13,7 @@ import {
 import { useCreatePaymentConfirmation, type PaymentMethod } from "@/hooks/use-payment-confirmations";
 import { useApartments, useApartment } from "@/hooks/use-apartments";
 import { useOwners } from "@/hooks/use-owners";
+import { apartmentKeys, recordKeys, useScoped } from "@/lib/scope-context";
 import { useDocuments, useUploadDocument, useDeleteDocument, downloadDocument } from "@/hooks/use-documents";
 import { UploadInvoicesDialog, ReviewInvoicesDialog } from "@/components/invoice-upload-review";
 import { Button } from "@/components/ui/button";
@@ -84,10 +85,13 @@ export function PaymentsBoard({
   role: "PM" | "OWNER";
 }) {
   const [month, setMonth] = useState(currentMonth());
-  const { data: apartments, isLoading: apartmentsLoading } = useApartments();
+  const { data: allApartments, isLoading: apartmentsLoading } = useApartments();
+  const apartments = useScoped(allApartments, apartmentKeys);
   const { data: owners } = useOwners();
-  const { data: invoices, isLoading: invoicesLoading } = useApartmentInvoices({ month });
-  const { data: outstandingInvoices } = useApartmentInvoices({ outstandingOnly: true });
+  const { data: monthInvoices, isLoading: invoicesLoading } = useApartmentInvoices({ month });
+  const invoices = useScoped(monthInvoices, recordKeys);
+  const { data: allOutstanding } = useApartmentInvoices({ outstandingOnly: true });
+  const outstandingInvoices = useScoped(allOutstanding, recordKeys);
   const [uploadFor, setUploadFor] = useState<{ id: string; name: string } | null>(null);
   const [paymentFor, setPaymentFor] = useState<{ id: string; name: string } | null>(null);
   const [detailInvoice, setDetailInvoice] = useState<ApartmentInvoice | null>(null);

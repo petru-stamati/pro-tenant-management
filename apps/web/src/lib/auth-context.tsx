@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch, setAccessToken, refreshAccessToken } from "./api-client";
 import type { AuthUser } from "./types";
 
@@ -33,6 +34,7 @@ function setRoleCookie(role: string | null) {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     (async () => {
@@ -65,11 +67,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       skipAuthRetry: true,
     });
     setAccessToken(data.accessToken);
+    queryClient.clear(); // never show one account what another one loaded
     setUser(data.user);
     setRoleCookie(data.user.role);
     setStatus("authenticated");
     return data.user;
-  }, []);
+  }, [queryClient]);
 
   const logout = useCallback(async () => {
     await apiFetch("/auth/logout", { method: "POST" }).catch(() => {});
@@ -77,7 +80,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setRoleCookie(null);
     setStatus("unauthenticated");
-  }, []);
+    queryClient.clear();
+  }, [queryClient]);
 
   return <AuthContext.Provider value={{ user, status, login, logout }}>{children}</AuthContext.Provider>;
 }

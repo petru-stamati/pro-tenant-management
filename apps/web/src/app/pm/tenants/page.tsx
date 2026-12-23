@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useTenants, useCreateTenant, useTenant, useInviteTenant } from "@/hooks/use-tenants";
+import { useApartments } from "@/hooks/use-apartments";
+import { apartmentKeys, useScope, useScoped } from "@/lib/scope-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,7 +14,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ApiError } from "@/lib/api-client";
 
 export default function TenantsPage() {
-  const { data: tenants, isLoading } = useTenants();
+  const { data: allTenants, isLoading } = useTenants();
+  const scope = useScope();
+  const { data: allApartments } = useApartments();
+  const apartments = useScoped(allApartments, apartmentKeys);
+  const tenants = useMemo(() => {
+    if (!allTenants || !scope?.ownerId) return allTenants;
+    const ids = new Set(apartments?.data.map((a) => a.id));
+    return { ...allTenants, data: allTenants.data.filter((t) => ids.has(t.leases?.[0]?.apartment.id ?? "")) };
+  }, [allTenants, apartments, scope?.ownerId]);
   const [search, setSearch] = useState("");
 
   const filtered = useMemo(() => {

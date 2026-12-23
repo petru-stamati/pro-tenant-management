@@ -13,6 +13,7 @@ import {
 } from "@/hooks/use-leases";
 import { useApartments, type ApartmentSummary } from "@/hooks/use-apartments";
 import { useOwners } from "@/hooks/use-owners";
+import { apartmentKeys, recordKeys, useScoped } from "@/lib/scope-context";
 import { useCreateTenant, useUpdateTenant } from "@/hooks/use-tenants";
 import { useDocuments, useUploadDocument, downloadDocument } from "@/hooks/use-documents";
 import { Button } from "@/components/ui/button";
@@ -57,9 +58,11 @@ function splitName(fullName: string): { firstName: string; lastName: string } {
 type LeaseFilter = "ALL" | "ACTIVE" | "ENDING_SOON" | "VACANT";
 
 export function LeasesBoard({ canManage }: { canManage: boolean }) {
-  const { data: apartments, isLoading: apartmentsLoading } = useApartments();
+  const { data: allApartments, isLoading: apartmentsLoading } = useApartments();
+  const apartments = useScoped(allApartments, apartmentKeys);
   const { data: owners } = useOwners();
-  const { data: activeLeases, isLoading: leasesLoading } = useLeases({ status: "ACTIVE" });
+  const { data: allLeases, isLoading: leasesLoading } = useLeases({ status: "ACTIVE" });
+  const activeLeases = useScoped(allLeases, recordKeys);
   const [documentsFor, setDocumentsFor] = useState<LeaseWithApartment | null>(null);
   const [filter, setFilter] = useState<LeaseFilter>("ALL");
 

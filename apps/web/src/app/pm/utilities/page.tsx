@@ -13,6 +13,7 @@ import {
 } from "@/hooks/use-utility-records";
 import { useApartments } from "@/hooks/use-apartments";
 import { useOwners } from "@/hooks/use-owners";
+import { apartmentKeys, recordKeys, useScoped } from "@/lib/scope-context";
 import { useUtilityRates, useUpsertUtilityRate, type UtilityRate } from "@/hooks/use-utility-rates";
 import { MeterPicturesDialog } from "@/components/meter-pictures-dialog";
 import { Button } from "@/components/ui/button";
@@ -68,9 +69,11 @@ function shiftMonth(month: string, delta: number) {
 
 export default function UtilitiesPage() {
   const [month, setMonth] = useState(currentMonth());
-  const { data: apartments, isLoading: apartmentsLoading } = useApartments();
+  const { data: allApartments, isLoading: apartmentsLoading } = useApartments();
+  const apartments = useScoped(allApartments, apartmentKeys);
   const { data: owners } = useOwners();
-  const { data: records, isLoading: recordsLoading } = useUtilityRecords({ month });
+  const { data: allRecords, isLoading: recordsLoading } = useUtilityRecords({ month });
+  const records = useScoped(allRecords, recordKeys);
   const [activeCell, setActiveCell] = useState<{ apartmentId: string; apartmentName: string; utilityType: TrackedUtilityType } | null>(null);
   const [picturesFor, setPicturesFor] = useState<UtilityRecord | null>(null);
 

@@ -14,7 +14,9 @@ async function bootstrap() {
   // Vercel frontend URL). Falls back to reflecting any origin for local dev,
   // where frontend/backend both run on http://localhost.
   const corsOrigin = process.env.CORS_ORIGIN?.split(',').map((o) => o.trim());
-  app.enableCors({ origin: corsOrigin ?? true, credentials: true });
+  // maxAge: the browser asks permission (a preflight request) once a day per address,
+  // not before every single call.
+  app.enableCors({ origin: corsOrigin ?? true, credentials: true, maxAge: 86_400 });
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }),
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
@@ -19,6 +19,22 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [slow, setSlow] = useState(false);
+
+  // The server sleeps when nobody has used it for a while. Start waking it as
+  // soon as this page opens, so it is further along by the time you press Sign in.
+  useEffect(() => {
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/health`).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [pending]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -132,6 +148,11 @@ export default function LoginPage() {
               <Slash height={16} />
               {pending ? "Signing in…" : "Sign in"}
             </Button>
+            {slow && (
+              <p role="status" className="text-center text-[12.5px] text-muted-foreground">
+                The server is waking up after a quiet period. This can take up to a minute the first time.
+              </p>
+            )}
           </form>
         </div>
       </div>

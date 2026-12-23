@@ -55,6 +55,18 @@ export class R2StorageService implements StorageService {
     }
   }
 
+  async readIfExists(s3Key: string): Promise<Buffer | null> {
+    try {
+      const response = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: s3Key }));
+      return Buffer.from(await response.Body!.transformToByteArray());
+    } catch (err) {
+      if ((err as Error).name !== 'NoSuchKey') {
+        this.logger.warn(`R2 readIfExists failed for key "${s3Key}": ${(err as Error).message}`);
+      }
+      return null;
+    }
+  }
+
   async fileExists(s3Key: string): Promise<boolean> {
     try {
       await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: s3Key }));

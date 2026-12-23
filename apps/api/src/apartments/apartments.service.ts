@@ -58,7 +58,21 @@ export class ApartmentsService {
       }),
       scoped.apartment.count({ where }),
     ]);
-    return paginate(data, total, page, pageSize);
+
+    // One query for every card's picture, instead of the client asking per apartment.
+    const photos = data.length
+      ? await scoped.document.findMany({
+          where: { apartmentId: { in: data.map((a) => a.id) }, category: 'PHOTO' },
+          select: { id: true, apartmentId: true },
+          orderBy: { createdAt: 'desc' },
+        })
+      : [];
+    const withThumbnails = data.map((apartment) => {
+      const own = photos.filter((p) => p.apartmentId === apartment.id);
+      const cover = own.find((p) => p.id === apartment.coverDocumentId);
+      return { ...apartment, thumbnailDocumentId: (cover ?? own[0])?.id ?? null };
+    });
+    return paginate(withThumbnails, total, page, pageSize);
   }
 
   async findOne(user: AuthenticatedUser, id: string) {

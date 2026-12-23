@@ -114,7 +114,13 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   private readonly raw: PrismaClient;
 
   constructor() {
-    const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+    // Opening a connection to the hosted database costs several round trips, and the
+    // default drops one after 10 idle seconds. Keep them for 4 minutes instead.
+    const adapter = new PrismaPg({
+      connectionString: process.env.DATABASE_URL,
+      keepAlive: true,
+      idleTimeoutMillis: 240_000,
+    });
     this.raw = new PrismaClient({ adapter });
     this.client = softDelete(this.raw);
   }

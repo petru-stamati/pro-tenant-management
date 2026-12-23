@@ -9,4 +9,6 @@ export abstract class StorageService {
   abstract writeFile(s3Key: string, buffer: Buffer): Promise<void>;
   abstract readFile(s3Key: string): Promise<Buffer>;
   abstract fileExists(s3Key: string): Promise<boolean>;
+  /** Null when there is no such file — for caches, where a miss is normal. */
+  abstract readIfExists(s3Key: string): Promise<Buffer | null>;
 }

@@ -34,7 +34,7 @@ export function useDocuments(
   } = {},
   { enabled = true }: { enabled?: boolean } = {},
 ) {
-  const query = new URLSearchParams({ pageSize: "50" });
+  const query = new URLSearchParams({ pageSize: "100" });
   if (params.apartmentId) query.set("apartmentId", params.apartmentId);
   if (params.leaseId) query.set("leaseId", params.leaseId);
   if (params.category) query.set("category", params.category);
@@ -161,9 +161,9 @@ export function useAssignInvoice() {
  * access token deliberately never lives in a cookie), so downloads go
  * through fetch + a synthetic anchor click on an object URL instead.
  */
-async function fetchDocumentBlob(id: string): Promise<Blob> {
+export async function fetchDocumentBlob(id: string, size?: "thumb"): Promise<Blob> {
   const fetchWith = (token: string | null) =>
-    fetch(`${API_URL}/documents/${id}/download`, {
+    fetch(`${API_URL}/documents/${id}/download${size ? `?size=${size}` : ""}`, {
       credentials: "include",
       headers: { Authorization: `Bearer ${token}` },
     });

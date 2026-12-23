@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useDocuments, useUploadDocument, useDeleteDocument, downloadDocument } from "@/hooks/use-documents";
 import { useApartment, useUpdateApartment } from "@/hooks/use-apartments";
-import { useDocumentBlobUrl } from "@/hooks/use-document-blob-url";
+import { useThumbnail } from "@/hooks/use-thumbnail";
 import { dateFormatter } from "@/lib/format";
 
 export function ApartmentPhotosTab({ apartmentId, canEdit }: { apartmentId: string; canEdit: boolean }) {
@@ -125,10 +125,10 @@ function PhotoCard({
   onDelete: () => void;
   onSetCover: () => void;
 }) {
-  const { url, failed, error } = useDocumentBlobUrl(id);
+  const { ref, url, failed } = useThumbnail(id);
 
   return (
-    <div className="group relative overflow-hidden rounded-[12px] border border-border bg-card shadow-sm">
+    <div ref={ref} className="group relative overflow-hidden rounded-[12px] border border-border bg-card shadow-sm">
       <button onClick={() => downloadDocument(id, fileName)} className="block h-[130px] w-full bg-muted" title={fileName}>
         {url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -136,7 +136,6 @@ function PhotoCard({
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 px-2 text-center text-[11px] text-muted-foreground">
             <span>{failed ? "Preview unavailable" : "Loading…"}</span>
-            {failed && error && <span className="text-[9.5px] opacity-70">{error}</span>}
           </div>
         )}
       </button>

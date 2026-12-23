@@ -20,6 +20,8 @@ export interface ApartmentSummary {
   } | null;
   creditBalanceRON: string;
   coverDocumentId: string | null;
+  /** The picture to show on a card: the cover, or the newest photo. Only on the list. */
+  thumbnailDocumentId?: string | null;
 }
 
 export function useApartments(params: { ownerId?: string; status?: string; search?: string; enabled?: boolean } = {}) {
@@ -28,7 +30,7 @@ export function useApartments(params: { ownerId?: string; status?: string; searc
   if (filters.ownerId) query.set("ownerId", filters.ownerId);
   if (filters.status) query.set("status", filters.status);
   if (filters.search) query.set("search", filters.search);
-  query.set("pageSize", "50");
+  query.set("pageSize", "100");
 
   return useQuery({
     queryKey: ["apartments", filters],

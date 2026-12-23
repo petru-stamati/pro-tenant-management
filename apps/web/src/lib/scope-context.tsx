@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 /**
  * The sidebar context switcher's selection (Sidebar Pro, README "Context
@@ -25,6 +25,38 @@ export function ScopeProvider({ children }: { children: React.ReactNode }) {
       {children}
     </ScopeContext.Provider>
   );
+}
+
+/**
+ * Whether a record belongs to what is picked in the switcher (an owner for the
+ * PM, an apartment for an owner). Lists are filtered in the browser from data
+ * already loaded, so switching is immediate.
+ */
+export function useInScope() {
+  const scope = useContext(ScopeContext);
+  const ownerId = scope?.ownerId ?? null;
+  const apartmentId = scope?.apartmentId ?? null;
+  return useCallback(
+    (record: { ownerId?: string | null; apartmentId?: string | null }) =>
+      (!ownerId || record.ownerId === ownerId) && (!apartmentId || record.apartmentId === apartmentId),
+    [ownerId, apartmentId],
+  );
+}
+
+type ScopeKeys = { ownerId?: string | null; apartmentId?: string | null };
+
+/** How to read the owner and apartment off the two shapes lists come in. */
+export const apartmentKeys = (a: { id: string; ownerId: string }) => ({ ownerId: a.ownerId, apartmentId: a.id });
+export const recordKeys = (r: {
+  ownerId?: string | null;
+  apartmentId?: string | null;
+  apartment?: { id: string; ownerId?: string } | null;
+}) => ({ ownerId: r.ownerId ?? r.apartment?.ownerId, apartmentId: r.apartmentId ?? r.apartment?.id });
+
+/** A list response narrowed to the switcher's choice. Pass a module-level `keys` function. */
+export function useScoped<T, L extends { data: T[] }>(list: L | undefined, keys: (item: T) => ScopeKeys): L | undefined {
+  const inScope = useInScope();
+  return useMemo(() => list && { ...list, data: list.data.filter((item) => inScope(keys(item))) }, [list, inScope, keys]);
 }
 
 /** Returns null outside a ScopeProvider (e.g. the tenant section) instead of throwing — scope is optional there. */

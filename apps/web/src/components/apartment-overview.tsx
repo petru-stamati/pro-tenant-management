@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { useDocuments, downloadDocument } from "@/hooks/use-documents";
-import { useDocumentBlobUrl } from "@/hooks/use-document-blob-url";
+import { useThumbnail } from "@/hooks/use-thumbnail";
 import { useApartmentInvoices } from "@/hooks/use-apartment-invoices";
 import { useLeases } from "@/hooks/use-leases";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,10 @@ import type { ApartmentDetail } from "@/hooks/use-apartments";
 import type { DocumentItem } from "@/hooks/use-documents";
 
 function MosaicTile({ doc, className, onClick }: { doc?: DocumentItem; className?: string; onClick?: () => void }) {
-  const { url } = useDocumentBlobUrl(doc?.id);
+  const { ref, url } = useThumbnail<HTMLButtonElement>(doc?.id);
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
       className={cn("relative overflow-hidden rounded-[12px] border border-border bg-muted", className)}
