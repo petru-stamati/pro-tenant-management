@@ -17,6 +17,8 @@ import { apartmentKeys, recordKeys, useScoped } from "@/lib/scope-context";
 import { useCreateTenant, useUpdateTenant } from "@/hooks/use-tenants";
 import { useDocuments, useUploadDocument } from "@/hooks/use-documents";
 import { openDocument } from "@/lib/document-viewer";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { ListCard, ListRow } from "@/components/mobile/list-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,7 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { StatusChip, apartmentStatusTone, apartmentStatusLabel } from "@/components/status-chip";
 import { ApiError } from "@/lib/api-client";
-import { formatEUR, dateFormatter } from "@/lib/format";
+import { formatApartment, formatEUR, dateFormatter } from "@/lib/format";
 import { withVat, withoutVat } from "@/lib/vat";
 import { leaseTermStatus } from "@/lib/lease-status";
 import { cn } from "@/lib/utils";
@@ -66,6 +68,7 @@ export function LeasesBoard({ canManage }: { canManage: boolean }) {
   const activeLeases = useScoped(allLeases, recordKeys);
   const [documentsFor, setDocumentsFor] = useState<LeaseWithApartment | null>(null);
   const [filter, setFilter] = useState<LeaseFilter>("ALL");
+  const mobile = useIsMobile();
 
   const leaseByApartmentId = useMemo(() => {
     const map = new Map<string, LeaseWithApartment>();
@@ -105,11 +108,11 @@ export function LeasesBoard({ canManage }: { canManage: boolean }) {
         {counts.active} active · {counts.endingSoon} ending within 90 days · {counts.vacant} vacant
       </div>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-heading text-[23px] font-semibold">Leases</h1>
+        <h1 className="font-heading text-[23px] font-semibold max-md:text-[27px] max-md:tracking-[-0.7px]">Leases</h1>
         {canManage && <AddLeaseDialog vacantApartments={vacantApartments} />}
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap gap-2 max-md:-mx-4 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-4 max-md:py-1">
         <FilterButton active={filter === "ALL"} onClick={() => setFilter("ALL")}>
           All units
         </FilterButton>
@@ -124,8 +127,60 @@ export function LeasesBoard({ canManage }: { canManage: boolean }) {
         </FilterButton>
       </div>
 
-      <div className="overflow-x-auto rounded-[14px] border border-border bg-card shadow-sm">
-        {isLoading ? (
+      {mobile && (
+        <div className="flex flex-col gap-3">
+          {rows.map((a) => {
+            const lease = leaseByApartmentId.get(a.id);
+            const left = lease ? daysLeft(lease.endDate) : null;
+            const term = lease && leaseTermStatus(lease.endDate, lease.autoRenewal);
+            return (
+              <ListCard
+                key={a.id}
+                title={formatApartment(a.name)}
+                subtitle={lease?.tenant ? `${lease.tenant.firstName} ${lease.tenant.lastName} · ${ownerName(a.ownerId)}` : ownerName(a.ownerId)}
+                aside={
+                  lease && term ? (
+                    <StatusChip tone={term.tone}>{term.label}</StatusChip>
+                  ) : (
+                    <StatusChip tone={apartmentStatusTone(a.status)}>{apartmentStatusLabel(a.status)}</StatusChip>
+                  )
+                }
+              >
+                {lease && (
+                  <>
+                    <div className="flex flex-col gap-1">
+                      <ListRow label="Rent, VAT incl.">
+                        <span className="font-mono">{formatEUR(withVat(lease.rentAmountEUR, lease.rentVatIncluded))}</span>
+                      </ListRow>
+                      <ListRow label="Deposit">
+                        <span className="font-mono">{formatEUR(lease.depositAmountEUR)}</span>
+                      </ListRow>
+                      <ListRow label={left !== null && left >= 0 ? `Ends in ${left} days` : "Ended"}>
+                        <span className="font-mono">{dateFormatter.format(new Date(lease.endDate))}</span>
+                      </ListRow>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDocumentsFor(lease)}
+                        className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line-strong text-[13.5px] font-medium"
+                      >
+                        <FileTextIcon className="h-4 w-4" /> Agreement
+                      </button>
+                      {canManage && <LeaseActionsMenu lease={lease} />}
+                    </div>
+                  </>
+                )}
+              </ListCard>
+            );
+          })}
+          {!isLoading && rows.length === 0 && <p className="text-sm text-muted-foreground">No apartments match this filter.</p>}
+          {isLoading && <div className="h-[150px] animate-pulse rounded-2xl border border-border bg-card" />}
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-[14px] border border-border bg-card shadow-sm max-md:hidden">
+        {mobile ? null : isLoading ? (
           <p className="p-5 text-sm text-muted-foreground">Loading…</p>
         ) : rows.length > 0 ? (
           <table className="w-full text-sm">

@@ -10,7 +10,9 @@ import {
 import { useApartments } from "@/hooks/use-apartments";
 import { MeterPicturesDialog } from "@/components/meter-pictures-dialog";
 import { Button } from "@/components/ui/button";
-import { formatRON } from "@/lib/format";
+import { formatApartment, formatRON } from "@/lib/format";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { ListCard, ListRow } from "@/components/mobile/list-card";
 
 const UTILITY_LABEL: Record<TrackedUtilityType, string> = {
   ELECTRICITY: "Electricity",
@@ -39,6 +41,7 @@ export default function OwnerUtilitiesPage() {
   const { data: apartments, isLoading: apartmentsLoading } = useApartments();
   const { data: records, isLoading: recordsLoading } = useUtilityRecords({ month });
   const [picturesFor, setPicturesFor] = useState<UtilityRecord | null>(null);
+  const mobile = useIsMobile();
 
   const recordLookup = useMemo(() => {
     const map = new Map<string, UtilityRecord>();
@@ -57,11 +60,11 @@ export default function OwnerUtilitiesPage() {
         </p>
       </div>
 
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-2 md:gap-3">
         <Button variant="outline" size="sm" onClick={() => setMonth((m) => shiftMonth(m, -1))}>
           ← Prev
         </Button>
-        <div className="min-w-[160px] text-center text-[15px] font-semibold">{monthLabel(month)}</div>
+        <div className="min-w-[130px] flex-1 text-center text-[15px] font-semibold md:min-w-[160px] md:flex-none">{monthLabel(month)}</div>
         <Button variant="outline" size="sm" onClick={() => setMonth((m) => shiftMonth(m, 1))}>
           Next →
         </Button>
@@ -72,8 +75,34 @@ export default function OwnerUtilitiesPage() {
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-[14px] border border-border bg-card shadow-sm">
-        {isLoading ? (
+      {mobile && (
+        <div className="flex flex-col gap-3">
+          {apartments?.data.map((a) => (
+            <ListCard key={a.id} title={formatApartment(a.name)}>
+              <div className="flex flex-col">
+                {TRACKED_UTILITY_TYPES.map((t) => {
+                  const record = recordLookup.get(`${a.id}:${t}`);
+                  return (
+                    <ListRow key={t} label={UTILITY_LABEL[t]}>
+                      {record ? (
+                        <button type="button" onClick={() => setPicturesFor(record)} className="h-11 font-mono text-accent-foreground">
+                          {formatRON(record.invoiceAmountRON)}
+                        </button>
+                      ) : (
+                        <span className="flex h-11 items-center text-muted-foreground">—</span>
+                      )}
+                    </ListRow>
+                  );
+                })}
+              </div>
+            </ListCard>
+          ))}
+          {isLoading && <div className="h-[180px] animate-pulse rounded-2xl border border-border bg-card" />}
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-[14px] border border-border bg-card shadow-sm max-md:hidden">
+        {mobile ? null : isLoading ? (
           <p className="p-5 text-sm text-muted-foreground">Loading…</p>
         ) : apartments && apartments.data.length > 0 ? (
           <table className="w-full text-sm">

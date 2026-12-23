@@ -15,6 +15,7 @@ import { ApartmentFormDialog } from "@/components/apartment-form-dialog";
 import { ApartmentThumbnail } from "@/components/apartment-thumbnail";
 import { formatEUR, formatRON } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-is-mobile";
 
 type StatusFilter = "ALL" | "VACANT" | "OCCUPIED" | "UNDER_MAINTENANCE";
 type ViewMode = "grid" | "list";
@@ -26,7 +27,9 @@ export default function ApartmentsPage() {
   const ownerFilter = scope?.ownerId ?? "ALL";
   const setOwnerFilter = (value: string) => scope?.setOwnerId(value === "ALL" ? null : value);
   const [search, setSearch] = useState("");
-  const [view, setView] = useState<ViewMode>("grid");
+  const [chosenView, setView] = useState<ViewMode>("grid");
+  // The list view is a table, so the phone always shows cards.
+  const view: ViewMode = useIsMobile() ? "grid" : chosenView;
   const { data: all, isLoading } = useApartments();
   const inScope = useInScope();
   // Filtered here rather than asked for again, so picking an owner is instant.
@@ -76,7 +79,7 @@ export default function ApartmentsPage() {
         {counts.all} units · {owners?.meta.total ?? "…"} owners · €{monthlyRentTotal.toLocaleString()} / mo
       </div>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-heading text-[23px] font-semibold">Apartments</h1>
+        <h1 className="font-heading text-[23px] font-semibold max-md:text-[27px] max-md:tracking-[-0.7px]">Apartments</h1>
         <ApartmentFormDialog trigger={<Button>+ Add apartment</Button>} />
       </div>
 
@@ -94,15 +97,15 @@ export default function ApartmentsPage() {
           Under maintenance ({counts.underMaintenance})
         </FilterButton>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-md:ml-0 max-md:w-full">
           <Input
             placeholder="Filter by name or city…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-9 w-[200px]"
+            className="h-9 w-[200px] max-md:w-full"
           />
           <Select value={ownerFilter} onValueChange={(v) => setOwnerFilter(v ?? "ALL")}>
-            <SelectTrigger className="h-9 w-[160px]">
+            <SelectTrigger className="h-9 w-[160px] max-md:!h-11 max-md:w-full">
               <SelectValue placeholder="All owners" />
             </SelectTrigger>
             <SelectContent>
@@ -114,7 +117,7 @@ export default function ApartmentsPage() {
               ))}
             </SelectContent>
           </Select>
-          <div className="flex items-center gap-0.5 rounded-lg border border-border p-0.5">
+          <div className="flex items-center gap-0.5 rounded-lg border border-border p-0.5 max-md:hidden">
             <button
               type="button"
               onClick={() => setView("grid")}
@@ -151,7 +154,7 @@ export default function ApartmentsPage() {
                 href={`/pm/apartments/${apt.id}`}
                 className="overflow-hidden rounded-[16px] border border-border bg-card shadow-sm transition-shadow hover:shadow-[0_8px_24px_rgba(20,23,15,.08)]"
               >
-                <div className="relative h-[168px] overflow-hidden">
+                <div className="relative h-[168px] overflow-hidden max-md:h-[120px]">
                   <ApartmentThumbnail documentId={apt.thumbnailDocumentId} />
                   <span className="absolute top-2.5 right-2.5">
                     <StatusChip tone={apartmentStatusTone(apt.status)}>{apartmentStatusLabel(apt.status)}</StatusChip>

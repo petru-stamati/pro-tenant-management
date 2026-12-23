@@ -12,6 +12,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ApiError } from "@/lib/api-client";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { ListCard } from "@/components/mobile/list-card";
+import { formatApartment } from "@/lib/format";
 
 export default function TenantsPage() {
   const { data: allTenants, isLoading } = useTenants();
@@ -24,6 +27,7 @@ export default function TenantsPage() {
     return { ...allTenants, data: allTenants.data.filter((t) => ids.has(t.leases?.[0]?.apartment.id ?? "")) };
   }, [allTenants, apartments, scope?.ownerId]);
   const [search, setSearch] = useState("");
+  const mobile = useIsMobile();
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -40,7 +44,7 @@ export default function TenantsPage() {
     <div className="mx-auto max-w-full">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-heading text-[23px] font-semibold">Tenants</h1>
+          <h1 className="font-heading text-[23px] font-semibold max-md:text-[27px] max-md:tracking-[-0.7px]">Tenants</h1>
           <p className="text-[13.5px] text-muted-foreground">{tenants?.data.length ?? 0} tenant profiles</p>
         </div>
         <CreateTenantDialog />
@@ -51,12 +55,38 @@ export default function TenantsPage() {
           placeholder="Search by name, email, or phone…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-9 max-w-[320px]"
+          className="h-9 max-w-[320px] max-md:max-w-none"
         />
       </div>
 
-      <div className="overflow-hidden rounded-[14px] border border-border bg-card shadow-sm">
-        {isLoading ? (
+      {mobile && (
+        <div className="flex flex-col gap-3">
+          {filtered.map((t) => (
+            <ListCard
+              key={t.id}
+              title={`${t.firstName} ${t.lastName}`}
+              subtitle={t.leases?.[0] ? formatApartment(t.leases[0].apartment.name) : "No active lease"}
+              aside={<InviteTenantDialog tenantId={t.id} tenantName={`${t.firstName} ${t.lastName}`} />}
+            >
+              <div className="flex flex-col">
+                <a href={`mailto:${t.email}`} className="flex min-h-11 items-center truncate text-[13px] text-accent-foreground">
+                  <span className="truncate">{t.email}</span>
+                </a>
+                {t.phone && (
+                  <a href={`tel:${t.phone}`} className="flex min-h-11 items-center font-mono text-[13px] text-accent-foreground">
+                    {t.phone}
+                  </a>
+                )}
+              </div>
+            </ListCard>
+          ))}
+          {!isLoading && filtered.length === 0 && <p className="text-sm text-muted-foreground">No tenants match this search.</p>}
+          {isLoading && <div className="h-[120px] animate-pulse rounded-2xl border border-border bg-card" />}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-[14px] border border-border bg-card shadow-sm max-md:hidden">
+        {mobile ? null : isLoading ? (
           <p className="p-5 text-sm text-muted-foreground">Loading…</p>
         ) : filtered.length > 0 ? (
           <Table>

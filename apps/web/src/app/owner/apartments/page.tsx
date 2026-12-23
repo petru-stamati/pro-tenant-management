@@ -28,7 +28,7 @@ export default function OwnerApartmentsPage() {
               href={`/owner/apartments/${apt.id}`}
               className="overflow-hidden rounded-[14px] border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
             >
-              <div className="relative h-[210px] overflow-hidden">
+              <div className="relative h-[210px] overflow-hidden max-md:h-[120px]">
                 <ApartmentThumbnail documentId={apt.thumbnailDocumentId} />
                 <span className="absolute top-2.5 right-2.5">
                   <StatusChip tone={apartmentStatusTone(apt.status)}>{apartmentStatusLabel(apt.status)}</StatusChip>

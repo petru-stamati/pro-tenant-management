@@ -19,6 +19,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { StatusChip, apartmentStatusTone, apartmentStatusLabel } from "@/components/status-chip";
 import { formatEUR, dateFormatter } from "@/lib/format";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { ListCard, ListRow } from "@/components/mobile/list-card";
 
 export default function OwnerApartmentDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -33,8 +35,8 @@ export default function OwnerApartmentDetailPage() {
     <div className="mx-auto max-w-[1100px]">
       <p className="mb-1 text-[12px] text-muted-foreground">Apartments / {apartment.name}</p>
       <div className="mb-5">
-        <h1 className="mb-1 font-heading text-[32px] font-semibold tracking-[-0.7px]">{apartment.name}</h1>
-        <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+        <h1 className="mb-1 font-heading text-[32px] font-semibold tracking-[-0.7px] break-words max-md:text-[24px] max-md:leading-tight">{apartment.name}</h1>
+        <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
           {apartment.addressLine}, {apartment.city}
           {apartment.sector ? `, ${apartment.sector}` : ""}
           <StatusChip tone={apartmentStatusTone(apartment.status)}>{apartmentStatusLabel(apartment.status)}</StatusChip>
@@ -146,12 +148,37 @@ function CurrentLeaseTab({ apartmentId, currentLeaseId }: { apartmentId: string;
 function TenantHistoryTab({ apartmentId }: { apartmentId: string }) {
   const { data, isLoading } = useTenantHistory(apartmentId);
   const { data: invoices } = useApartmentInvoices({ apartmentId });
+  const mobile = useIsMobile();
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (!data || data.length === 0) {
     return (
       <Panel>
         <p className="text-sm text-muted-foreground">No leases on record yet.</p>
       </Panel>
+    );
+  }
+  if (mobile) {
+    return (
+      <div className="flex flex-col gap-3">
+        {data.map((lease) => {
+          const stats = computePaymentStats((invoices?.data ?? []).filter((inv) => inv.leaseId === lease.id));
+          const summary = paymentReliabilitySummary(stats);
+          return (
+            <ListCard
+              key={lease.id}
+              title={`${lease.tenant.firstName} ${lease.tenant.lastName}`}
+              subtitle={`${dateFormatter.format(new Date(lease.startDate))} – ${dateFormatter.format(new Date(lease.endDate))}`}
+              aside={<span className="font-mono text-[13.5px] font-semibold whitespace-nowrap">{formatEUR(lease.rentAmountEUR)}</span>}
+            >
+              <ListRow label="Status">{lease.status.toLowerCase()}</ListRow>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusChip tone={summary.tone}>{summary.text}</StatusChip>
+                {stats.onTimeRate !== null && <span className="text-[12px] text-muted-foreground">{stats.onTimeRate}% on-time</span>}
+              </div>
+            </ListCard>
+          );
+        })}
+      </div>
     );
   }
   return (

@@ -24,7 +24,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Slash } from "@/components/ui/slash";
 import { ApiError } from "@/lib/api-client";
-import { formatRON } from "@/lib/format";
+import { formatApartment, formatRON } from "@/lib/format";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { ListCard } from "@/components/mobile/list-card";
 import { cn } from "@/lib/utils";
 
 const UTILITY_LABEL: Record<TrackedUtilityType, string> = {
@@ -76,6 +78,7 @@ export default function UtilitiesPage() {
   const records = useScoped(allRecords, recordKeys);
   const [activeCell, setActiveCell] = useState<{ apartmentId: string; apartmentName: string; utilityType: TrackedUtilityType } | null>(null);
   const [picturesFor, setPicturesFor] = useState<UtilityRecord | null>(null);
+  const mobile = useIsMobile();
 
   const recordLookup = useMemo(() => {
     const map = new Map<string, UtilityRecord>();
@@ -99,12 +102,12 @@ export default function UtilitiesPage() {
     <div className="mx-auto max-w-[1200px]">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-heading text-[23px] font-semibold">Utilities</h1>
+          <h1 className="font-heading text-[23px] font-semibold max-md:text-[27px] max-md:tracking-[-0.7px]">Utilities</h1>
           <p className="text-[13.5px] text-muted-foreground">
             {totalApartments} apartments · amounts shown are VAT incl.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5">
             <button onClick={() => setMonth((m) => shiftMonth(m, -1))} className="rounded-md p-1.5 hover:bg-muted">
               <ChevronLeftIcon className="h-4 w-4" />
@@ -154,8 +157,49 @@ export default function UtilitiesPage() {
         })}
       </div>
 
-      <div className="overflow-x-auto rounded-[14px] border border-border bg-card shadow-sm">
-        {isLoading ? (
+      {mobile && (
+        <div className="flex flex-col gap-3">
+          {apartments?.data.map((a) => (
+            <ListCard key={a.id} title={formatApartment(a.name)} subtitle={ownerName(a.ownerId)}>
+              <div className="flex flex-col gap-2">
+                {TRACKED_UTILITY_TYPES.map((t) => {
+                  const record = recordLookup.get(`${a.id}:${t}`);
+                  return record ? (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setPicturesFor(record)}
+                      className="flex min-h-12 items-center gap-2.5 rounded-xl bg-background px-3 py-2 text-left"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-semibold">{UTILITY_LABEL[t]}</span>
+                        <span className="block truncate font-mono text-[11px] text-muted-foreground">
+                          {record.previousReading} → {record.currentReading} · {record.consumption} {UTILITY_UNIT[t]}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[13px] font-semibold whitespace-nowrap">{formatRON(record.invoiceAmountRON)}</span>
+                      <CameraIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+                  ) : (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setActiveCell({ apartmentId: a.id, apartmentName: a.name, utilityType: t })}
+                      className="h-11 rounded-xl border border-dashed border-line-strong text-[13px] font-medium text-muted-foreground"
+                    >
+                      {UTILITY_LABEL[t]} · + Log reading
+                    </button>
+                  );
+                })}
+              </div>
+            </ListCard>
+          ))}
+          {isLoading && <div className="h-[180px] animate-pulse rounded-2xl border border-border bg-card" />}
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-[14px] border border-border bg-card shadow-sm max-md:hidden">
+        {mobile ? null : isLoading ? (
           <p className="p-5 text-sm text-muted-foreground">Loading…</p>
         ) : apartments && apartments.data.length > 0 ? (
           <table className="w-full text-sm">

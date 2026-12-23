@@ -27,6 +27,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatEUR, formatRON, dateFormatter } from "@/lib/format";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { ListCard, ListRow } from "@/components/mobile/list-card";
 
 const MAINTENANCE_LABEL: Record<string, string> = {
   REPORTED: "Reported",
@@ -57,14 +59,14 @@ export default function ApartmentDetailPage() {
       <p className="mb-1 text-[12px] text-muted-foreground">Apartments / {apartment.name}</p>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="mb-1 font-heading text-[32px] font-semibold tracking-[-0.7px]">{apartment.name}</h1>
-          <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <h1 className="mb-1 font-heading text-[32px] font-semibold tracking-[-0.7px] break-words max-md:text-[24px] max-md:leading-tight">{apartment.name}</h1>
+          <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
             {apartment.city}
             {apartment.sector ? `, ${apartment.sector}` : ""} · Owned by {ownerName ?? "—"}
             <StatusChip tone={apartmentStatusTone(apartment.status)}>{apartmentStatusLabel(apartment.status)}</StatusChip>
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <InspectButton apartmentId={id} />
           <ApartmentFormDialog apartment={apartment} trigger={<Button variant="outline">Edit apartment</Button>} />
         </div>
@@ -133,8 +135,28 @@ function Panel({ children }: { children: React.ReactNode }) {
 
 function UtilitiesTab({ apartmentId }: { apartmentId: string }) {
   const { data, isLoading } = useUtilityRecords({ apartmentId });
+  const mobile = useIsMobile();
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (!data || data.data.length === 0) return <Panel><p className="text-sm text-muted-foreground">No utility records yet.</p></Panel>;
+  if (mobile) {
+    return (
+      <div className="flex flex-col gap-3">
+        {data.data.map((u) => (
+          <ListCard
+            key={u.id}
+            title={u.utilityType.replace("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}
+            subtitle={`${u.previousReading ?? "—"} → ${u.currentReading ?? "—"} · used ${u.consumption ?? "—"}`}
+            aside={
+              <>
+                <span className="font-mono text-[13.5px] font-semibold whitespace-nowrap">{formatRON(u.invoiceAmountRON)}</span>
+                <StatusChip tone={paymentStatusTone(u.invoiceStatus)}>{u.invoiceStatus.toLowerCase()}</StatusChip>
+              </>
+            }
+          />
+        ))}
+      </div>
+    );
+  }
   return (
     <Panel>
       <Table>
@@ -195,8 +217,33 @@ function MaintenanceTab({ apartmentId }: { apartmentId: string }) {
 function TenantHistoryTab({ apartmentId }: { apartmentId: string }) {
   const { data, isLoading } = useTenantHistory(apartmentId);
   const { data: invoices } = useApartmentInvoices({ apartmentId });
+  const mobile = useIsMobile();
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (!data || data.length === 0) return <Panel><p className="text-sm text-muted-foreground">No leases on record yet.</p></Panel>;
+  if (mobile) {
+    return (
+      <div className="flex flex-col gap-3">
+        {data.map((lease) => {
+          const stats = computePaymentStats((invoices?.data ?? []).filter((inv) => inv.leaseId === lease.id));
+          const summary = paymentReliabilitySummary(stats);
+          return (
+            <ListCard
+              key={lease.id}
+              title={`${lease.tenant.firstName} ${lease.tenant.lastName}`}
+              subtitle={`${dateFormatter.format(new Date(lease.startDate))} – ${dateFormatter.format(new Date(lease.endDate))}`}
+              aside={<span className="font-mono text-[13.5px] font-semibold whitespace-nowrap">{formatEUR(lease.rentAmountEUR)}</span>}
+            >
+              <ListRow label="Status">{lease.status.toLowerCase()}</ListRow>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusChip tone={summary.tone}>{summary.text}</StatusChip>
+                {stats.onTimeRate !== null && <span className="text-[12px] text-muted-foreground">{stats.onTimeRate}% on-time</span>}
+              </div>
+            </ListCard>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <Panel>
       <Table>
