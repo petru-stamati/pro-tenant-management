@@ -210,7 +210,7 @@ export function useDecideProposal(requestId: string, proposalId: string) {
 export function useCreateComment(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { body: string; visibleToTenant?: boolean }) =>
+    mutationFn: (input: { body: string; visibleToTenant?: boolean; proposalId?: string }) =>
       apiFetch<MaintenanceComment>(`/maintenance-requests/${id}/comments`, {
         method: "POST",
         body: JSON.stringify(input),

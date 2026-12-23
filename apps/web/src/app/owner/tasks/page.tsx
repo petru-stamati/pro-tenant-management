@@ -1,7 +1,10 @@
-"use client";
-
-import { TasksBoard } from "@/components/tasks-board";
+import { Suspense } from "react";
+import { OwnerTasks } from "@/components/tasks/owner-tasks";
 
 export default function OwnerTasksPage() {
-  return <TasksBoard role="OWNER" />;
+  return (
+    <Suspense>
+      <OwnerTasks />
+    </Suspense>
+  );
 }

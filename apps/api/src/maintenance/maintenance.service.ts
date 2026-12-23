@@ -480,8 +480,8 @@ export class MaintenanceService {
   }
 
   async createComment(requestId: string, dto: CreateCommentDto, author: AuthenticatedUser) {
-    await this.assertExists(requestId);
-    return this.prisma.client.maintenanceComment.create({
+    const request = await this.assertExists(requestId);
+    const comment = await this.prisma.client.maintenanceComment.create({
       data: {
         maintenanceRequestId: requestId,
         proposalId: dto.proposalId,
@@ -490,6 +490,18 @@ export class MaintenanceService {
         authorId: author.id,
       },
     });
+    if (author.roleKey === 'OWNER') {
+      await this.notifications.notifyRole(
+        request.ownerId,
+        'ADMIN',
+        'MAINTENANCE_STATUS_CHANGED',
+        `Comment from the owner — ${request.title}`,
+        dto.body,
+        'MaintenanceRequest',
+        requestId,
+      );
+    }
+    return comment;
   }
 
   private async assertExists(id: string) {

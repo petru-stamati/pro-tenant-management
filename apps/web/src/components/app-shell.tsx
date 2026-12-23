@@ -478,9 +478,10 @@ function AppShellInner({ role, children }: { role: Role; children: React.ReactNo
         {sidebarBody}
       </aside>
 
-      <main className={cn("overflow-auto p-4 sm:p-6 md:p-8", role === "tenant" && "pb-20 md:pb-8")}>{children}</main>
+      <main className={cn("overflow-auto p-4 sm:p-6 md:p-8", role !== "pm" && "pb-24 sm:pb-24 md:pb-8")}>{children}</main>
 
       {role === "tenant" && <TenantTabBar />}
+      {role === "owner" && <OwnerTabBar />}
 
       <CommandPalette groups={groups} open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
@@ -504,6 +505,40 @@ function TenantTabBar() {
           <Link key={tab.href} href={tab.href} className="flex flex-1 flex-col items-center gap-1 py-2.5">
             {active ? <Slash height={14} /> : <Icon className="h-[18px] w-[18px] text-muted-foreground" />}
             <span className={cn("text-[10.5px]", active ? "font-semibold text-foreground" : "text-muted-foreground")}>{tab.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Owner phone navigation. The other pages stay reachable from the menu button. */
+function OwnerTabBar() {
+  const pathname = usePathname();
+  const tabs = [
+    { label: "Home", href: "/owner", icon: LayoutDashboardIcon },
+    { label: "Tasks", href: "/owner/tasks", icon: ListChecksIcon },
+    { label: "Apartments", href: "/owner/apartments", icon: Building2Icon },
+    { label: "Payments", href: "/owner/payments", icon: WalletIcon },
+  ];
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-30 flex h-[72px] items-center justify-around bg-sidebar pb-1.5 md:hidden">
+      {tabs.map((tab) => {
+        // "/owner" is a prefix of every owner route, so Home only matches exactly.
+        const active = pathname === tab.href || (tab.href !== "/owner" && pathname.startsWith(tab.href + "/"));
+        const Icon = tab.icon;
+        return (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex flex-1 flex-col items-center gap-[5px] py-2 text-[10.5px]",
+              active ? "font-semibold text-white" : "font-medium text-[#b5bab2]",
+            )}
+          >
+            {active ? <Slash width={5} height={18} /> : <Icon className="h-[18px] w-[18px]" aria-hidden="true" />}
+            {tab.label}
           </Link>
         );
       })}
