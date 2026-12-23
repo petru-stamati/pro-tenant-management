@@ -2,7 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { LayoutGridIcon, ListIcon } from "lucide-react";
+import { LayoutGridIcon, ListIcon, PlusIcon } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { MobileTopActions, TopBarButton } from "@/components/mobile/chrome-context";
+import { RepairCard } from "@/components/mobile/repair-card";
+import { mButton, mTitle } from "@/components/mobile/parts";
+import { approvalOrder } from "@/components/repairs/approval-queue";
 import { useMaintenanceRequests, type MaintenanceRequestSummary, type MaintenanceStatus } from "@/hooks/use-maintenance";
 import { CreateMaintenanceRequestDialog } from "@/components/create-maintenance-request-dialog";
 import { Button } from "@/components/ui/button";
@@ -34,11 +39,12 @@ const STATUS_TONE: Record<string, "open" | "progress" | "done" | "unpaid"> = {
   CANCELLED: "unpaid",
 };
 
+// Awaiting approval leads: it is what most often needs chasing. The rest follow the life of a repair.
 const BOARD_COLUMNS: MaintenanceStatus[] = [
+  "PENDING_OWNER_APPROVAL",
   "REPORTED",
   "TRIAGED",
   "PROPOSAL_CREATED",
-  "PENDING_OWNER_APPROVAL",
   "IN_PROGRESS",
   "REPAIRED",
 ];
@@ -103,6 +109,7 @@ export default function MaintenancePage() {
   const requests = useScoped(allRequests, recordKeys);
   const [view, setView] = useState<"board" | "list">("board");
   const [showArchived, setShowArchived] = useState(false);
+  const mobile = useIsMobile();
 
   const byStatus = useMemo(() => {
     const map = new Map<MaintenanceStatus, MaintenanceRequestSummary[]>();
@@ -119,6 +126,76 @@ export default function MaintenancePage() {
   const awaitingRON = (requests?.data ?? [])
     .filter((r) => r.status === "PENDING_OWNER_APPROVAL")
     .reduce((sum, r) => sum + Number(r.proposals?.[r.proposals.length - 1]?.costEUR ?? 0), 0);
+
+  const ordered = [...(requests?.data ?? [])].sort(
+    (a, b) => Number(b.status === "PENDING_OWNER_APPROVAL") - Number(a.status === "PENDING_OWNER_APPROVAL"),
+  );
+
+  if (mobile) {
+    const awaiting = (byStatus.get("PENDING_OWNER_APPROVAL") ?? []).slice().sort(approvalOrder);
+    const groups = [
+      { title: "Awaiting owner approval", items: awaiting },
+      {
+        title: "Needs you",
+        items: (requests?.data ?? []).filter((r) => ["REPORTED", "TRIAGED", "PROPOSAL_CREATED", "REPAIRED"].includes(r.status)),
+      },
+      { title: "In progress", items: byStatus.get("IN_PROGRESS") ?? [] },
+    ].filter((g) => g.items.length > 0);
+    const openCount = (requests?.data.length ?? 0) - archived.length;
+
+    return (
+      <div className="flex flex-col gap-3.5">
+        <MobileTopActions>
+          <CreateMaintenanceRequestDialog
+            trigger={
+              <TopBarButton aria-label="Report issue" className="!bg-primary !text-white">
+                <PlusIcon />
+              </TopBarButton>
+            }
+          />
+        </MobileTopActions>
+        <div>
+          <h1 className={mTitle}>Repairs</h1>
+          <p className="mt-1 text-[13.5px] text-muted-foreground">
+            {openCount} open
+            {awaiting.length > 0 && (
+              <>
+                {" · "}
+                <b className="font-semibold text-foreground">{formatRON(awaitingRON)} awaiting approval</b>
+              </>
+            )}
+          </p>
+        </div>
+        {isLoading ? (
+          [0, 1, 2].map((i) => <div key={i} className="h-[92px] animate-pulse rounded-2xl border border-border bg-card" />)
+        ) : (
+          <>
+            {groups.map((group) => (
+              <section key={group.title} className="flex flex-col gap-2.5">
+                <h2 className="text-[15.5px] font-semibold">
+                  {group.title} · {group.items.length}
+                </h2>
+                {group.items.map((r) => (
+                  <RepairCard key={r.id} request={r} href={`/pm/maintenance/${r.id}`} />
+                ))}
+              </section>
+            ))}
+            {groups.length === 0 && (
+              <p className="rounded-2xl border border-border bg-card px-4 py-6 text-[14px] text-muted-foreground">No open repairs.</p>
+            )}
+            {archived.length > 0 && (
+              <>
+                <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived((v) => !v)} className={mButton("outline")}>
+                  {showArchived ? "Hide finished" : `Show ${archived.length} finished`}
+                </button>
+                {showArchived && archived.map((r) => <RepairCard key={r.id} request={r} href={`/pm/maintenance/${r.id}`} />)}
+              </>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1400px]">
@@ -210,7 +287,7 @@ export default function MaintenancePage() {
         </>
       ) : (
         <div className="flex flex-col gap-3">
-          {requests.data.map((r) => (
+          {ordered.map((r) => (
             <Link
               key={r.id}
               href={`/pm/maintenance/${r.id}`}

@@ -42,8 +42,9 @@ export function PmHomeMobile({ greeting }: { greeting: string }) {
   const open = items.filter((i) => i.state === "open" && inScope(i));
   const mine = open.filter((i) => i.party === "You").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const urgentRepairs = open.filter((i) => i.kind === "maintenance" && i.urgent).length;
+  const [now] = useState(() => Date.now());
   const overdue = (outstanding?.data ?? []).filter(
-    (i) => inScope({ ownerId: i.apartment?.ownerId ?? i.ownerId, apartmentId: i.apartmentId }) && new Date(i.dueDate).getTime() < Date.now(),
+    (i) => inScope({ ownerId: i.apartment?.ownerId ?? i.ownerId, apartmentId: i.apartmentId }) && new Date(i.dueDate).getTime() < now,
   ).length;
   const toAssign = unassigned?.data.filter((d) => !scope?.ownerId || d.ownerId === scope.ownerId).length ?? 0;
   const maxRevenue = Math.max(1, ...(summary?.revenueByOwner.map((o) => o.monthlyRevenueEUR) ?? [1]));

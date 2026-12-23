@@ -9,6 +9,7 @@ import { useCreateComment, useDecideProposal, type MaintenanceRequestSummary } f
 import { useDocuments } from "@/hooks/use-documents";
 import { openDocument } from "@/lib/document-viewer";
 import { TaskTypeIcon } from "@/components/tasks/task-type-icon";
+import { DecideQuoteDialog } from "@/components/repairs/approval-queue";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api-client";
 import { calendarDaysBetween, dateFormatter, formatEUR, formatMoneyRON } from "@/lib/format";
@@ -169,6 +170,7 @@ function RepairDecision({ item, request }: { item: WorkItem; request: Maintenanc
   const decide = useDecideProposal(request.id, proposal.id);
   const comment = useCreateComment(request.id);
   const [mode, setMode] = useState<"ask" | "decline" | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const href = `/owner/maintenance/${request.id}`;
   const cost = formatMoneyRON(proposal.costEUR);
   const lines = proposal.lineItems ?? [];
@@ -205,57 +207,63 @@ function RepairDecision({ item, request }: { item: WorkItem; request: Maintenanc
   facts.push({ label: "Quote", value: `v${proposal.version} · ${dateFormatter.format(new Date(proposal.createdAt))}` });
 
   return (
-    <CardShell
-      item={item}
-      title={
-        <Link href={href} className="hover:underline">
-          Approve repair quote
-        </Link>
-      }
-      subject={item.title}
-      waitingSince={proposal.createdAt}
-      description={proposal.description}
-      facts={facts}
-      extra={
-        lines.length > 0 && (
-          <ul className="flex flex-col gap-1 text-[13px]">
-            {lines.map((line) => (
-              <li key={line.id} className="flex justify-between gap-4">
-                <span className="min-w-0 text-muted-foreground">{line.description}</span>
-                <span className="font-mono-tabular font-mono whitespace-nowrap">{formatMoneyRON(line.priceEUR)}</span>
-              </li>
-            ))}
-          </ul>
-        )
-      }
-      buttons={
-        <>
-          <button type="button" onClick={approve} disabled={busy} className={primaryButton}>
-            Approve {cost}
-          </button>
-          <button type="button" onClick={() => setMode("ask")} disabled={busy} className={outlineButton}>
-            Ask a question
-          </button>
-          <button type="button" onClick={() => setMode("decline")} disabled={busy} className={declineButton}>
-            Decline
-          </button>
-        </>
-      }
-      compactButtons={
-        <>
-          <button type="button" onClick={approve} disabled={busy} className={primaryButton}>
-            Approve
-          </button>
-          <Link href={href} className={outlineButton}>
-            Details
+    <>
+      <CardShell
+        item={item}
+        title={
+          <Link href={href} className="hover:underline">
+            Approve repair quote
           </Link>
-        </>
-      }
-      link={detailsLink(href)}
-      reply={reply}
-      onCloseReply={() => setMode(null)}
-      busy={busy}
-    />
+        }
+        subject={item.title}
+        waitingSince={proposal.createdAt}
+        description={proposal.description}
+        facts={facts}
+        extra={
+          lines.length > 0 && (
+            <ul className="flex flex-col gap-1 text-[13px]">
+              {lines.map((line) => (
+                <li key={line.id} className="flex justify-between gap-4">
+                  <span className="min-w-0 text-muted-foreground">{line.description}</span>
+                  <span className="font-mono-tabular font-mono whitespace-nowrap">{formatMoneyRON(line.priceEUR)}</span>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+        buttons={
+          <>
+            <button type="button" onClick={approve} disabled={busy} className={primaryButton}>
+              Approve {cost}
+            </button>
+            <button type="button" onClick={() => setMode("ask")} disabled={busy} className={outlineButton}>
+              Ask a question
+            </button>
+            <button type="button" onClick={() => setMode("decline")} disabled={busy} className={declineButton}>
+              Decline
+            </button>
+          </>
+        }
+        compactButtons={
+          <>
+            {/* A thumb slips more easily than a mouse, so the phone asks first. */}
+            <button type="button" onClick={() => setConfirming(true)} disabled={busy} className={primaryButton}>
+              Approve
+            </button>
+            <Link href={href} className={outlineButton}>
+              Details
+            </Link>
+          </>
+        }
+        link={detailsLink(href)}
+        reply={reply}
+        onCloseReply={() => setMode(null)}
+        busy={busy}
+      />
+      {confirming && (
+        <DecideQuoteDialog requestId={request.id} proposal={proposal} title={item.title} decision="APPROVED" onClose={() => setConfirming(false)} />
+      )}
+    </>
   );
 }
 

@@ -5,7 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ImagePlusIcon, Trash2Icon } from "lucide-react";
 import { downloadDocument, useDeleteDocument, useUploadDocument } from "@/hooks/use-documents";
-import { openDocument } from "@/lib/document-viewer";
+import { closeDocumentViewer, openDocument } from "@/lib/document-viewer";
+import { useIsMobile } from "@/hooks/use-is-mobile";
 import { useDocumentBlobUrl } from "@/hooks/use-document-blob-url";
 import { useThumbnail } from "@/hooks/use-thumbnail";
 import type { MaintenanceRequestDetail } from "@/hooks/use-maintenance";
@@ -101,6 +102,7 @@ function Lightbox({
 export function RepairPhotos({ request }: { request: MaintenanceRequestDetail }) {
   const upload = useUploadDocument();
   const deleteDocument = useDeleteDocument();
+  const mobile = useIsMobile();
   const queryClient = useQueryClient();
   const [openId, setOpenId] = useState<string | null>(null);
   const [over, setOver] = useState(false);
@@ -125,24 +127,36 @@ export function RepairPhotos({ request }: { request: MaintenanceRequestDetail })
     if (added) toast.success(added === 1 ? "Photo attached" : `${added} photos attached`);
   }
 
-  async function remove(photo: Photo) {
-    if (!window.confirm("Delete this photo?")) return;
+  // On the phone photos open in the full-screen viewer, which can swipe through them.
+  function open(photo: Photo) {
+    if (!mobile) return setOpenId(photo.id);
+    openDocument(photo.id, photo.fileName, images, {
+      onDelete: async (file) => {
+        if (await remove(file)) closeDocumentViewer();
+      },
+    });
+  }
+
+  async function remove(photo: { id: string }) {
+    if (!window.confirm("Delete this photo?")) return false;
     try {
       await deleteDocument.mutateAsync(photo.id);
       setOpenId(null);
       refresh();
+      return true;
     } catch {
       toast.error("Could not delete photo");
+      return false;
     }
   }
 
   return (
-    <section className="rounded-2xl border border-border bg-card px-6 py-5">
+    <section className="rounded-2xl border border-border bg-card p-4 md:px-6 md:py-5">
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[17px] font-semibold">Photos</h2>
         <span className="text-[12.5px] text-muted-foreground">Before / after, condition</span>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-3">
         <label
           onDragOver={(e) => {
             e.preventDefault();
@@ -159,7 +173,7 @@ export function RepairPhotos({ request }: { request: MaintenanceRequestDetail })
           }`}
         >
           <ImagePlusIcon className="h-5 w-5 text-accent-foreground" aria-hidden="true" />
-          {upload.isPending ? "Uploading…" : "Add photos"}
+          {upload.isPending ? "Uploading…" : mobile ? "Add" : "Add photos"}
           <input
             type="file"
             multiple
@@ -173,7 +187,7 @@ export function RepairPhotos({ request }: { request: MaintenanceRequestDetail })
           />
         </label>
         {photos.map((p) => (
-          <Thumb key={p.id} photo={p} onOpen={() => setOpenId(p.id)} />
+          <Thumb key={p.id} photo={p} onOpen={() => open(p)} />
         ))}
       </div>
       {index >= 0 && (

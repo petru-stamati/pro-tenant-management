@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { QueueNav, useApprovalQueue } from "@/components/repairs/approval-queue";
+import { OwnerRepairMobile } from "@/components/repairs/owner-repair-mobile";
 import { toast } from "sonner";
 import {
   useMaintenanceRequest,
+  usePrefetchRepair,
   useMaintenanceComments,
   useDecideProposal,
   useCreateComment,
@@ -65,8 +69,21 @@ export default function OwnerMaintenanceDetailPage() {
   const { data: exchangeRate } = useLatestExchangeRate();
   const createComment = useCreateComment(id);
   const [commentBody, setCommentBody] = useState("");
+  const mobile = useIsMobile();
+  const router = useRouter();
+  const queue = useApprovalQueue();
+
+  // Where "next quote" goes after this one is answered; fetched ahead so it opens at once.
+  const position = queue.findIndex((r) => r.id === id);
+  const nextId = position >= 0 && queue.length > 1 ? queue[(position + 1) % queue.length].id : undefined;
+  usePrefetchRepair(nextId);
+  const advance = () => {
+    if (nextId) router.replace(`/owner/maintenance/${nextId}`);
+  };
 
   if (isLoading || !request) return <p className="text-sm text-muted-foreground">Loading…</p>;
+
+  if (mobile) return <OwnerRepairMobile key={request.id} request={request} queue={queue} onDecided={advance} />;
 
   const pendingProposal = request.proposals?.find((p) => p.status === "PENDING");
   const previousProposal = pendingProposal
@@ -85,6 +102,9 @@ export default function OwnerMaintenanceDetailPage() {
 
   return (
     <div className="mx-auto max-w-[1100px]">
+      <div className="mb-3 max-w-[420px] empty:hidden">
+        <QueueNav queue={queue} currentId={id} />
+      </div>
       <p className="mb-1 text-[12px] text-muted-foreground">
         Maintenance / {formatApartment(request.apartment.name)} / {request.title}
       </p>
@@ -180,7 +200,7 @@ export default function OwnerMaintenanceDetailPage() {
               {eurFor(pendingProposal.costEUR) && (
                 <div className="mb-4 text-[12.5px] text-muted-foreground">≈{eurFor(pendingProposal.costEUR)}</div>
               )}
-              <ProposalDecision requestId={id} proposalId={pendingProposal.id} />
+              <ProposalDecision key={pendingProposal.id} requestId={id} proposalId={pendingProposal.id} onDecided={advance} />
               <p className="mt-3 text-[11.5px] text-muted-foreground">
                 Approving notifies the PM and moves this to In progress. Rejecting sends it back for a revised quote.
               </p>
@@ -226,7 +246,7 @@ export default function OwnerMaintenanceDetailPage() {
   );
 }
 
-function ProposalDecision({ requestId, proposalId }: { requestId: string; proposalId: string }) {
+function ProposalDecision({ requestId, proposalId, onDecided }: { requestId: string; proposalId: string; onDecided: () => void }) {
   const decide = useDecideProposal(requestId, proposalId);
   const [comment, setComment] = useState("");
 
@@ -235,6 +255,7 @@ function ProposalDecision({ requestId, proposalId }: { requestId: string; propos
       await decide.mutateAsync({ decision, comment: comment.trim() || undefined });
       toast.success(decision === "APPROVED" ? "Proposal approved" : "Proposal rejected");
       setComment("");
+      onDecided();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Something went wrong.");
     }

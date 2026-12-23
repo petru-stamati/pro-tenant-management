@@ -5,6 +5,11 @@ import { useMaintenanceRequests } from "@/hooks/use-maintenance";
 import { StatusChip } from "@/components/status-chip";
 import { dateFormatter } from "@/lib/format";
 import { recordKeys, useScoped } from "@/lib/scope-context";
+import { ApprovalQueue, pendingProposal, useApprovalQueue } from "@/components/repairs/approval-queue";
+import { RepairCard } from "@/components/mobile/repair-card";
+import { mTitle } from "@/components/mobile/parts";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { cn } from "@/lib/utils";
 
 const STATUS_LABEL: Record<string, string> = {
   REPORTED: "Reported",
@@ -31,19 +36,36 @@ const STATUS_TONE: Record<string, "open" | "progress" | "done" | "unpaid"> = {
 export default function OwnerMaintenancePage() {
   const { data: allRequests, isLoading } = useMaintenanceRequests();
   const requests = useScoped(allRequests, recordKeys);
+  const mobile = useIsMobile();
+  const queue = useApprovalQueue();
+  // Open repairs before finished ones; the newest first within each.
+  const finished = (status: string) => status === "COMPLETED" || status === "CANCELLED";
+  const rest = (requests?.data ?? [])
+    .filter((r) => !pendingProposal(r))
+    .sort((a, b) => Number(finished(a.status)) - Number(finished(b.status)) || b.createdAt.localeCompare(a.createdAt));
 
   return (
     <div className="mx-auto max-w-[1000px]">
-      <div className="mb-5">
-        <h1 className="text-[23px] font-semibold">Maintenance</h1>
-        <p className="text-[13.5px] text-muted-foreground">{requests?.data.length ?? 0} requests</p>
+      <div className="mb-3.5 md:mb-5">
+        <h1 className={cn(mTitle, "md:font-sans md:text-[23px] md:tracking-normal")}>{mobile ? "Repairs" : "Maintenance"}</h1>
+        <p className="mt-1 text-[13.5px] text-muted-foreground md:mt-0">{requests?.data.length ?? 0} requests</p>
       </div>
+
+      {queue.length > 0 && (
+        <div className="mb-5">
+          <ApprovalQueue queue={queue} />
+        </div>
+      )}
+      {queue.length > 0 && rest.length > 0 && <h2 className="mb-2.5 text-[16px] font-semibold">Everything else</h2>}
 
       <div className="flex flex-col gap-3">
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : requests && requests.data.length > 0 ? (
-          requests.data.map((r) => (
+          rest.map((r) =>
+            mobile ? (
+              <RepairCard key={r.id} request={r} href={`/owner/maintenance/${r.id}`} />
+            ) : (
             <Link
               key={r.id}
               href={`/owner/maintenance/${r.id}`}
@@ -61,7 +83,8 @@ export default function OwnerMaintenancePage() {
                 <StatusChip tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</StatusChip>
               </div>
             </Link>
-          ))
+            ),
+          )
         ) : (
           <div className="rounded-[14px] border border-border bg-card p-8 text-center text-sm text-muted-foreground shadow-sm">
             No maintenance requests yet.

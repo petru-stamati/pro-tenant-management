@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, XIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { downloadDocument, fetchDocumentBlob } from "@/hooks/use-documents";
 import { closeDocumentViewer, showViewerFile, useViewerState } from "@/lib/document-viewer";
@@ -48,6 +48,11 @@ export function DocumentViewer() {
                       <ChevronRightIcon className="h-5 w-5" />
                     </button>
                   </>
+                )}
+                {state.onDelete && (
+                  <button type="button" onClick={() => state.onDelete?.(file)} aria-label="Delete" className={button}>
+                    <Trash2Icon className="h-5 w-5" />
+                  </button>
                 )}
                 <button
                   type="button"

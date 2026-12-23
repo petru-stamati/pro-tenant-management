@@ -4,7 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
-import { Building2Icon, ChevronRightIcon, CircleXIcon, WrenchIcon } from "lucide-react";
+import { Building2Icon, ChevronRightIcon, CircleXIcon, EllipsisIcon, WrenchIcon } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { MobileTopActions, TopBarButton } from "@/components/mobile/chrome-context";
+import { mCard, mLabel } from "@/components/mobile/parts";
+import { RepairProgress } from "@/components/mobile/repair-progress";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   useCreateComment,
   useMaintenanceComments,
@@ -19,6 +24,7 @@ import {
   RepairStepper,
   inStageSince,
   repairEvents,
+  repairStage,
   repairStep,
   reportedBy,
   useRepairActions,
@@ -52,6 +58,7 @@ const eyebrow = "text-[10.5px] font-semibold tracking-[1.2px] text-muted-foregro
 
 function RepairDetail({ request }: { request: MaintenanceRequestDetail }) {
   const { run, dialogs, busy } = useRepairActions(request);
+  const mobile = useIsMobile();
   const step = repairStep(request);
   const open = request.status !== "COMPLETED" && request.status !== "CANCELLED";
   const title = cleanTitle(request.title, request.apartment.name);
@@ -72,6 +79,108 @@ function RepairDetail({ request }: { request: MaintenanceRequestDetail }) {
     contractor && { label: "Contractor", value: contractor },
     { label: "Reported", value: dateFormatter.format(new Date(request.createdAt)) },
   ].filter((f): f is { label: string; value: string } => !!f);
+
+  const activity = (
+    <section className={cn(card, "px-4 py-4 md:px-5 md:py-[18px]")}>
+      <h2 className="mb-3 text-[15px] font-semibold">Activity</h2>
+      <ol>
+        {events.map((e) => (
+          <li key={e.id} className="flex gap-2.5 py-1.5">
+            <span aria-hidden="true" className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", e.dot)} />
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium break-words">{e.text}</p>
+              <p className="font-mono text-[12px] text-muted-foreground">{e.at}</p>
+            </div>
+          </li>
+        ))}
+        {events.length === 0 && <li className="text-[13px] text-muted-foreground">Opened {shortDate(inStageSince(request))}</li>}
+      </ol>
+    </section>
+  );
+
+  if (mobile) {
+    const since = Math.max(0, calendarDaysBetween(inStageSince(request)));
+    const canQuote = ["TRIAGED", "PROPOSAL_CREATED", "PENDING_OWNER_APPROVAL"].includes(request.status);
+    return (
+      <div className="flex flex-col gap-3.5">
+        {open && (
+          <MobileTopActions>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<TopBarButton aria-label="More actions" />}>
+                <EllipsisIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-auto min-w-48">
+                {canQuote && <DropdownMenuItem onClick={() => run("quote")}>{proposal ? "New quote version" : "Send quote"}</DropdownMenuItem>}
+                <DropdownMenuItem variant="destructive" onClick={() => run("cancel")}>
+                  Cancel this repair
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </MobileTopActions>
+        )}
+
+        <div>
+          {request.urgent && open && (
+            <span className="mb-1.5 inline-block rounded-md bg-danger-soft px-2 py-0.5 text-[11px] font-semibold tracking-wide text-destructive uppercase">
+              Urgent
+            </span>
+          )}
+          <h1 className="font-heading text-[24px] leading-tight font-semibold tracking-[-0.5px] break-words">{title}</h1>
+          <p className="mt-1 text-[13.5px] text-muted-foreground">
+            {formatApartment(request.apartment.name)} · Reported {shortDate(request.createdAt)}
+          </p>
+        </div>
+
+        <RepairProgress
+          status={request.status}
+          label={repairStage(request.status)?.label}
+          note={open ? (since === 0 ? "today" : `${since} ${since === 1 ? "day" : "days"}`) : undefined}
+        />
+
+        <section className="rounded-2xl bg-[#14170f] p-4 text-white dark:border dark:border-border">
+          <p className="text-[10px] font-semibold tracking-[1.2px] text-[#b5bab2] uppercase">Next step</p>
+          <h2 className="mt-1.5 text-[17px] leading-[1.3] font-semibold">{step.headline}</h2>
+          {open && <p className="mt-1 text-[12.5px] text-[#b5bab2]">{waitingSince(request)}</p>}
+          {step.primary && (
+            <div className={cn("mt-3.5 grid gap-2", step.secondary && "grid-cols-2")}>
+              <NextButton action={step.primary} onRun={run} disabled={busy} primary />
+              {step.secondary && (
+                <NextButton action={{ ...step.secondary, label: "Record approval" }} onRun={run} disabled={busy} />
+              )}
+            </div>
+          )}
+        </section>
+
+        <section className={cn(mCard, "p-4")}>
+          <h2 className={cn(mLabel, "mb-1.5 font-sans")}>What happened</h2>
+          <p className="text-[14.5px] leading-[1.55] break-words whitespace-pre-line">{request.description}</p>
+          <dl className="mt-3 border-t border-divider pt-1">
+            {facts
+              .filter((f) => f.label !== "Reported")
+              .map((f) => (
+                <div key={f.label} className="flex justify-between gap-3 py-1.5 text-[13px]">
+                  <dt className="text-muted-foreground">{f.label}</dt>
+                  <dd className="min-w-0 truncate text-right font-medium">{f.value}</dd>
+                </div>
+              ))}
+          </dl>
+        </section>
+
+        {proposal && <QuoteCard request={request} proposal={proposal} onNewVersion={() => run("quote")} />}
+        <RepairPhotos request={request} />
+        {activity}
+        <Discussion requestId={request.id} />
+
+        {open && (
+          <button type="button" onClick={() => run("cancel")} className="flex h-11 items-center justify-center gap-1.5 text-[13.5px] font-medium text-destructive">
+            <CircleXIcon className="h-4 w-4" aria-hidden="true" />
+            Cancel this repair
+          </button>
+        )}
+        {dialogs}
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-[22px] lg:px-2">
@@ -164,21 +273,7 @@ function RepairDetail({ request }: { request: MaintenanceRequestDetail }) {
             ))}
           </dl>
 
-          <section className={cn(card, "px-5 py-[18px]")}>
-            <h2 className="mb-3 text-[15px] font-semibold">Activity</h2>
-            <ol>
-              {events.map((e) => (
-                <li key={e.id} className="flex gap-2.5 py-1.5">
-                  <span aria-hidden="true" className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", e.dot)} />
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-medium break-words">{e.text}</p>
-                    <p className="font-mono text-[12px] text-muted-foreground">{e.at}</p>
-                  </div>
-                </li>
-              ))}
-              {events.length === 0 && <li className="text-[13px] text-muted-foreground">Opened {shortDate(inStageSince(request))}</li>}
-            </ol>
-          </section>
+          {activity}
 
           {open && (
             <button
@@ -214,7 +309,7 @@ function NextButton({
       disabled={disabled}
       onClick={() => onRun(action.action)}
       className={cn(
-        "h-[42px] rounded-[10px] text-[14px] text-white disabled:opacity-60",
+        "h-[42px] rounded-[10px] text-[14px] text-white disabled:opacity-60 max-md:h-11 max-md:rounded-xl max-md:px-2",
         primary ? "bg-primary font-semibold hover:bg-primary/90" : "border border-[#3a403b] font-medium hover:bg-white/5",
       )}
     >
@@ -248,12 +343,13 @@ function QuoteCard({
     : [{ id: proposal.id, description: proposal.contractorName ? `Work by ${proposal.contractorName}` : "Quoted work", priceEUR: proposal.costEUR }];
   // The request description is already shown above; only print the quote's own note if it says something else.
   const note = proposal.description.trim() !== request.description.trim() ? proposal.description : null;
+  const mobile = useIsMobile();
   const cell = "px-6 py-3.5 border-t border-divider";
   const amount = "text-right font-mono font-medium font-mono-tabular whitespace-nowrap";
 
   return (
     <section className={cn(card, "overflow-hidden")}>
-      <div className="flex flex-wrap items-center gap-3 border-b border-divider px-6 py-[18px]">
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-divider px-4 py-3.5 md:gap-3 md:px-6 md:py-[18px]">
         <h2 className="text-[17px] font-semibold">Quote</h2>
         <span className="rounded-md bg-muted px-[7px] py-0.5 font-mono text-[11px] font-semibold text-ink-2">v{proposal.version}</span>
         <span className={cn("rounded-full px-2.5 py-[3px] text-[12px] font-semibold", status.tone)}>
@@ -271,7 +367,21 @@ function QuoteCard({
           </button>
         )}
       </div>
-      {note && <p className="px-6 py-3 text-[13.5px] break-words whitespace-pre-line text-muted-foreground">{note}</p>}
+      {note && <p className="px-4 py-3 text-[13.5px] break-words whitespace-pre-line text-muted-foreground md:px-6">{note}</p>}
+      {mobile ? (
+        <ul className="px-4 text-[14px]">
+          {lines.map((line) => (
+            <li key={line.id} className="flex justify-between gap-3 border-t border-divider py-3 first:border-t-0">
+              <span className="min-w-0 break-words">{line.description}</span>
+              <span className={amount}>{formatMoneyRON(line.priceEUR)}</span>
+            </li>
+          ))}
+          <li className="flex items-center justify-between gap-3 border-t border-border py-3.5 font-semibold">
+            Total
+            <span className={cn(amount, "text-[19px] font-semibold")}>{formatMoneyRON(proposal.costEUR)}</span>
+          </li>
+        </ul>
+      ) : (
       <table className="w-full border-collapse text-[14px]">
         <thead>
           <tr className="bg-surface-2">
@@ -300,8 +410,9 @@ function QuoteCard({
           </tr>
         </tfoot>
       </table>
+      )}
       {older.length > 0 && (
-        <details className="border-t border-divider px-6 py-3">
+        <details className="border-t border-divider px-4 py-3 md:px-6">
           <summary className="cursor-pointer text-[13px] font-medium text-accent-foreground">
             {older.length} earlier {older.length === 1 ? "version" : "versions"}
           </summary>
@@ -350,7 +461,7 @@ function Discussion({ requestId }: { requestId: string }) {
   }
 
   return (
-    <section className={cn(card, "px-6 py-5")}>
+    <section className={cn(card, "p-4 md:px-6 md:py-5")}>
       <h2 className="mb-3 text-[17px] font-semibold">Comments</h2>
       <ul className="mb-3 flex flex-col gap-2">
         {comments?.map((c) => (

@@ -13,6 +13,8 @@ export interface ViewerFile {
 export interface ViewerState {
   files: ViewerFile[];
   index: number;
+  /** Set where the file may be removed from here. */
+  onDelete?: (file: ViewerFile) => void;
 }
 
 let state: ViewerState | null = null;
@@ -24,9 +26,9 @@ function set(next: ViewerState | null) {
 }
 
 /** Pass the other files of the same list to get previous / next arrows. */
-export function openDocument(id: string, fileName: string, siblings?: ViewerFile[]) {
+export function openDocument(id: string, fileName: string, siblings?: ViewerFile[], options?: Pick<ViewerState, "onDelete">) {
   const files = siblings?.some((f) => f.id === id) ? siblings : [{ id, fileName }];
-  set({ files, index: files.findIndex((f) => f.id === id) });
+  set({ files, index: files.findIndex((f) => f.id === id), ...options });
 }
 
 export function showViewerFile(index: number) {

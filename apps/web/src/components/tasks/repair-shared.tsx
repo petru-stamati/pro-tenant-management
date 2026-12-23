@@ -40,6 +40,14 @@ const CURRENT_STAGE: Record<MaintenanceStatus, number> = {
   CANCELLED: -1,
 };
 
+/** For the phone's progress bars and list rows; null once cancelled. */
+export function repairStage(status: MaintenanceStatus) {
+  const done = CURRENT_STAGE[status];
+  if (done < 0) return null;
+  const at = Math.min(done, STAGES.length - 1);
+  return { done, step: at + 1, total: STAGES.length, label: STAGES[at] };
+}
+
 export function RepairStepper({ status, vertical = false }: { status: MaintenanceStatus; vertical?: boolean }) {
   const current = CURRENT_STAGE[status];
   if (current < 0) return <p className="text-[13px] font-medium text-destructive">This repair was cancelled.</p>;

@@ -73,7 +73,10 @@ export function OwnerTasks() {
   const inScope = items.filter((i) => !scope?.apartmentId || i.apartmentId === scope.apartmentId);
   const open = inScope.filter((i) => i.state === "open");
   const oldestFirst = (a: WorkItem, b: WorkItem) => a.createdAt.localeCompare(b.createdAt);
-  const decide = open.filter((i) => i.party === "You").sort(oldestFirst);
+  // Quotes awaiting approval lead the list; then the oldest first.
+  const decide = open
+    .filter((i) => i.party === "You")
+    .sort((a, b) => Number(b.kind === "maintenance") - Number(a.kind === "maintenance") || oldestFirst(a, b));
   const handling = open.filter((i) => i.party !== "You").sort(oldestFirst);
   const closed = inScope
     .filter((i) => i.state !== "open")

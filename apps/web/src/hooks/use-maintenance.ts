@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api-client";
 import type { Paginated } from "@/lib/types";
@@ -96,6 +97,18 @@ export function useMaintenanceRequest(id: string | undefined) {
     queryFn: () => apiFetch<MaintenanceRequestDetail>(`/maintenance-requests/${id}`),
     enabled: !!id,
   });
+}
+
+/** Load a repair before it is asked for, e.g. the next quote in a queue. */
+export function usePrefetchRepair(id: string | undefined) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!id) return;
+    queryClient.prefetchQuery({
+      queryKey: ["maintenance-requests", "detail", id],
+      queryFn: () => apiFetch<MaintenanceRequestDetail>(`/maintenance-requests/${id}`),
+    });
+  }, [id, queryClient]);
 }
 
 export function useMaintenanceComments(id: string | undefined) {
