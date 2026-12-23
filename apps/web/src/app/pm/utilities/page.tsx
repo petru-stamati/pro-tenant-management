@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Slash } from "@/components/ui/slash";
 import { ApiError } from "@/lib/api-client";
-import { formatApartment, formatRON } from "@/lib/format";
+import { unitFirst, formatRON } from "@/lib/format";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 import { ListCard } from "@/components/mobile/list-card";
 import { cn } from "@/lib/utils";
@@ -160,7 +160,7 @@ export default function UtilitiesPage() {
       {mobile && (
         <div className="flex flex-col gap-3">
           {apartments?.data.map((a) => (
-            <ListCard key={a.id} title={formatApartment(a.name)} subtitle={ownerName(a.ownerId)}>
+            <ListCard key={a.id} title={unitFirst(a.name)} subtitle={ownerName(a.ownerId)}>
               <div className="flex flex-col gap-2">
                 {TRACKED_UTILITY_TYPES.map((t) => {
                   const record = recordLookup.get(`${a.id}:${t}`);

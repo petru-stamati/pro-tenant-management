@@ -8,7 +8,7 @@ import { useScope } from "@/lib/scope-context";
 import { MobileTopActions, TopBarButton } from "@/components/mobile/chrome-context";
 import { mButton, mCard, mLabel, mTitle, mValue, ProgressBar } from "@/components/mobile/parts";
 import { StatusChip, paymentStatusTone } from "@/components/status-chip";
-import { dateFormatter, formatApartment, formatRON, shortDate } from "@/lib/format";
+import { dateFormatter, formatApartment, formatRON, shortDate, unitFirst } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type PaymentFilter = "ALL" | "OUTSTANDING" | "OVERDUE" | "NO_INVOICE";
@@ -189,9 +189,9 @@ export function PaymentsMobile({
               <article key={r.id} className={cn(mCard, "flex flex-col gap-2.5 p-3.5")}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="truncate font-sans text-[14.5px] font-semibold">{r.tenant ?? formatApartment(r.name)}</h2>
+                    <h2 className="truncate font-sans text-[14.5px] font-semibold">{r.tenant ?? unitFirst(r.name)}</h2>
                     <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
-                      {r.tenant ? `${formatApartment(r.name)} · ${r.owner}` : r.owner}
+                      {r.tenant ? `${unitFirst(r.name)} · ${r.owner}` : r.owner}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">

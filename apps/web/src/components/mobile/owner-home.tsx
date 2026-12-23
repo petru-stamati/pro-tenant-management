@@ -17,7 +17,7 @@ import { Slash } from "@/components/ui/slash";
 import { MobileTopActions } from "@/components/mobile/chrome-context";
 import { NotificationsButton } from "@/components/mobile/notifications-sheet";
 import { SectionHeader, SeeAll, mButton, mCard, mLabel, mTitle, mValue } from "@/components/mobile/parts";
-import { dateFormatter, formatApartment, formatEUR, formatMoneyRON, formatRON, shortDate } from "@/lib/format";
+import { dateFormatter, formatEUR, formatMoneyRON, formatRON, shortDate, unitFirst } from "@/lib/format";
 import { latestProposal } from "@/lib/work-items";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +27,7 @@ const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).pad
 
 const tenantName = (inv: ApartmentInvoice) => {
   const t = inv.apartment?.currentLease?.tenant;
-  return t ? `${t.firstName} ${t.lastName}` : formatApartment(inv.apartment?.name);
+  return t ? `${t.firstName} ${t.lastName}` : unitFirst(inv.apartment?.name);
 };
 
 export function OwnerHomeMobile() {
@@ -121,7 +121,7 @@ export function OwnerHomeMobile() {
             <TaskTypeIcon type={decision.type} size={34} className="bg-card" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-[14.5px] font-semibold">{decision.title}</div>
-              <div className="truncate text-[12.5px] text-ink-2">{decision.apartment}</div>
+              <div className="truncate text-[12.5px] text-ink-2">{unitFirst(decision.apartment)}</div>
             </div>
             {decisionCost && <span className="font-mono text-[14px] font-semibold whitespace-nowrap">{formatMoneyRON(decisionCost)}</span>}
           </div>
@@ -192,7 +192,7 @@ export function OwnerHomeMobile() {
             <Link key={inv.id} href={`/owner/apartments/${inv.apartmentId}`} className="flex items-center gap-3 border-t border-divider px-4 py-2.5">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13.5px] font-semibold">{tenantName(inv)}</span>
-                <span className="block truncate text-[12px] text-muted-foreground">{formatApartment(inv.apartment?.name)}</span>
+                <span className="block truncate text-[12px] text-muted-foreground">{unitFirst(inv.apartment?.name)}</span>
               </span>
               <span className="text-right whitespace-nowrap">
                 <span className="block font-mono text-[13.5px] font-semibold text-destructive">{formatRON(inv.outstandingAmountRON)}</span>
@@ -216,7 +216,7 @@ export function OwnerHomeMobile() {
                 className={cn("h-2 w-2 shrink-0 rounded-full", occupied ? "bg-primary" : apt.status === "VACANT" ? "bg-line-strong" : "bg-warning")}
               />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] font-semibold">{formatApartment(apt.name)}</span>
+                <span className="block truncate text-[13.5px] font-semibold">{unitFirst(apt.name)}</span>
                 <span className="block truncate text-[12px] text-muted-foreground">
                   {apt.currentLease?.tenant ? `${apt.currentLease.tenant.firstName} ${apt.currentLease.tenant.lastName}` : "Vacant"}
                 </span>
@@ -239,7 +239,7 @@ export function OwnerHomeMobile() {
           <span className="min-w-0 flex-1">
             <span className="block text-[13.5px] font-semibold">Next lease ends in {lease.daysRemaining} days</span>
             <span className="block truncate text-[12px] text-muted-foreground">
-              {formatApartment(lease.apartmentName)} · {dateFormatter.format(new Date(lease.endDate))}
+              {unitFirst(lease.apartmentName)} · {dateFormatter.format(new Date(lease.endDate))}
             </span>
           </span>
           <ChevronRightIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />

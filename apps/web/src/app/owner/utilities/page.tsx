@@ -10,7 +10,7 @@ import {
 import { useApartments } from "@/hooks/use-apartments";
 import { MeterPicturesDialog } from "@/components/meter-pictures-dialog";
 import { Button } from "@/components/ui/button";
-import { formatApartment, formatRON } from "@/lib/format";
+import { unitFirst, formatRON } from "@/lib/format";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 import { ListCard, ListRow } from "@/components/mobile/list-card";
 
@@ -78,7 +78,7 @@ export default function OwnerUtilitiesPage() {
       {mobile && (
         <div className="flex flex-col gap-3">
           {apartments?.data.map((a) => (
-            <ListCard key={a.id} title={formatApartment(a.name)}>
+            <ListCard key={a.id} title={unitFirst(a.name)}>
               <div className="flex flex-col">
                 {TRACKED_UTILITY_TYPES.map((t) => {
                   const record = recordLookup.get(`${a.id}:${t}`);

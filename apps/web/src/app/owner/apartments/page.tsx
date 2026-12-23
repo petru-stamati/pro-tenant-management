@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useApartments } from "@/hooks/use-apartments";
 import { StatusChip, apartmentStatusTone, apartmentStatusLabel } from "@/components/status-chip";
 import { ApartmentThumbnail } from "@/components/apartment-thumbnail";
-import { formatEUR } from "@/lib/format";
+import { formatEUR, unitFirst } from "@/lib/format";
+import { useIsMobile } from "@/hooks/use-is-mobile";
 import { apartmentKeys, useScoped } from "@/lib/scope-context";
 
 export default function OwnerApartmentsPage() {
   const { data: all, isLoading } = useApartments();
   const apartments = useScoped(all, apartmentKeys);
+  const mobile = useIsMobile();
 
   return (
     <div className="mx-auto max-w-[1200px]">
@@ -36,7 +38,7 @@ export default function OwnerApartmentsPage() {
               </div>
               <div className="px-3 py-2">
                 <div className="flex items-baseline justify-between gap-2">
-                  <h4 className="truncate text-[13.5px] font-semibold">{apt.name}</h4>
+                  <h4 className="truncate text-[13.5px] font-semibold">{mobile ? unitFirst(apt.name) : apt.name}</h4>
                   <span className="shrink-0 font-mono-tabular font-mono text-[12.5px] font-semibold">
                     {apt.currentLease ? formatEUR(apt.currentLease.rentAmountEUR) : "—"}
                   </span>

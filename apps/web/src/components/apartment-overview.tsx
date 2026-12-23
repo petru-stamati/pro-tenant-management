@@ -75,7 +75,8 @@ export function ApartmentOverview({ apartment, onOpenPhotos }: { apartment: Apar
 
   return (
     <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-[1.1fr_1fr]">
-      <div className="grid h-[310px] grid-cols-2 gap-2">
+      {/* On a phone an empty mosaic would fill half the screen for nothing. */}
+      <div className={cn("grid h-[310px] grid-cols-2 gap-2 max-md:h-[180px]", !cover && "max-md:hidden")}>
         <MosaicTile doc={cover} className="row-span-2 h-full w-full" onClick={onOpenPhotos} />
         <MosaicTile doc={rest[0]} className="h-full w-full" onClick={onOpenPhotos} />
         {rest.length > 1 ? (
@@ -134,8 +135,8 @@ export function ApartmentOverview({ apartment, onOpenPhotos }: { apartment: Apar
         </div>
 
         {contract && (
-          <Button variant="outline" className="mt-4 w-full" onClick={handleContract}>
-            View contract — {contract.fileName}
+          <Button variant="outline" className="mt-4 w-full min-w-0" onClick={handleContract}>
+            <span className="truncate">View contract — {contract.fileName}</span>
           </Button>
         )}
       </div>

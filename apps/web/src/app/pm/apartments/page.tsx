@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { StatusChip, apartmentStatusTone, apartmentStatusLabel } from "@/components/status-chip";
 import { ApartmentFormDialog } from "@/components/apartment-form-dialog";
 import { ApartmentThumbnail } from "@/components/apartment-thumbnail";
-import { formatEUR, formatRON } from "@/lib/format";
+import { formatEUR, formatRON, unitFirst } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 
@@ -29,7 +29,8 @@ export default function ApartmentsPage() {
   const [search, setSearch] = useState("");
   const [chosenView, setView] = useState<ViewMode>("grid");
   // The list view is a table, so the phone always shows cards.
-  const view: ViewMode = useIsMobile() ? "grid" : chosenView;
+  const mobile = useIsMobile();
+  const view: ViewMode = mobile ? "grid" : chosenView;
   const { data: all, isLoading } = useApartments();
   const inScope = useInScope();
   // Filtered here rather than asked for again, so picking an owner is instant.
@@ -162,7 +163,7 @@ export default function ApartmentsPage() {
                 </div>
                 <div className="px-3.5 py-3">
                   <div className="flex items-baseline justify-between gap-2">
-                    <h4 className="truncate font-heading text-[14.5px] font-semibold">{apt.name}</h4>
+                    <h4 className="truncate font-heading text-[14.5px] font-semibold">{mobile ? unitFirst(apt.name) : apt.name}</h4>
                     <span className="shrink-0 font-mono-tabular font-mono text-[12.5px] font-semibold">
                       {apt.currentLease ? formatEUR(apt.currentLease.rentAmountEUR) : "—"}
                     </span>

@@ -12,7 +12,7 @@ import { TaskTypeIcon } from "@/components/tasks/task-type-icon";
 import { DecideQuoteDialog } from "@/components/repairs/approval-queue";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api-client";
-import { calendarDaysBetween, dateFormatter, formatEUR, formatMoneyRON } from "@/lib/format";
+import { calendarDaysBetween, dateFormatter, formatEUR, formatMoneyRON, unitFirst } from "@/lib/format";
 import { latestProposal, type WorkItem } from "@/lib/work-items";
 
 interface Fact {
@@ -91,7 +91,8 @@ function CardShell({
         <div className="min-w-0 flex-1">
           <h3 className="text-[16px] font-semibold md:text-[19px] md:tracking-[-0.3px]">{title}</h3>
           <p className="mt-1 truncate text-[13px] text-muted-foreground md:text-[13.5px] md:font-medium md:text-ink-2">
-            {item.apartment}
+            <span className="md:hidden">{unitFirst(item.apartment)}</span>
+            <span className="max-md:hidden">{item.apartment}</span>
             {subject ? ` · ${subject}` : ""}
           </p>
         </div>

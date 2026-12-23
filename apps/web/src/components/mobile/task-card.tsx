@@ -7,7 +7,7 @@ import { TaskTypeIcon } from "@/components/tasks/task-type-icon";
 import { WaitingOnChip } from "@/components/tasks/waiting-on-chip";
 import { mButton, mCard } from "@/components/mobile/parts";
 import type { NextAction, WorkItem } from "@/lib/work-items";
-import { shortDate, taskAge } from "@/lib/format";
+import { shortDate, taskAge, unitFirst } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const LONG_PRESS_MS = 450;
@@ -88,7 +88,7 @@ export function TaskCard({
               {item.title}
             </button>
           )}
-          <div className="mt-0.5 truncate text-[13px] font-medium text-ink-2">{item.apartment}</div>
+          <div className="mt-0.5 truncate text-[13px] font-medium text-ink-2">{unitFirst(item.apartment)}</div>
           <div className="mt-px truncate text-[12px] text-muted-foreground">{item.subline}</div>
         </div>
         <span className={cn("font-mono text-[12.5px] font-semibold whitespace-nowrap", open && age.overdue && "text-destructive")}>

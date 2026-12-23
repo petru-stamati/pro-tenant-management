@@ -370,7 +370,9 @@ function AppShellInner({ role, children }: { role: Role; children: React.ReactNo
           <div key={g.label} className="flex flex-col gap-0.5">
             <div className="px-3 pb-1 pt-3 text-[10px] font-semibold tracking-[1.4px] text-[#5b6159]">{g.label}</div>
             {g.items.map((item) => {
-              const active = pathname === item.href || pathname.startsWith(item.href + "/");
+              // The dashboard is the parent of every page, so it only counts when you are on it.
+              const isHome = item.href.split("/").length === 2;
+              const active = pathname === item.href || (!isHome && pathname.startsWith(item.href + "/"));
               const Icon = item.icon;
               return (
                 <Link

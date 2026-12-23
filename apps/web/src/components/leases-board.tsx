@@ -28,7 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { StatusChip, apartmentStatusTone, apartmentStatusLabel } from "@/components/status-chip";
 import { ApiError } from "@/lib/api-client";
-import { formatApartment, formatEUR, dateFormatter } from "@/lib/format";
+import { unitFirst, formatEUR, dateFormatter } from "@/lib/format";
 import { withVat, withoutVat } from "@/lib/vat";
 import { leaseTermStatus } from "@/lib/lease-status";
 import { cn } from "@/lib/utils";
@@ -136,7 +136,7 @@ export function LeasesBoard({ canManage }: { canManage: boolean }) {
             return (
               <ListCard
                 key={a.id}
-                title={formatApartment(a.name)}
+                title={unitFirst(a.name)}
                 subtitle={lease?.tenant ? `${lease.tenant.firstName} ${lease.tenant.lastName} · ${ownerName(a.ownerId)}` : ownerName(a.ownerId)}
                 aside={
                   lease && term ? (

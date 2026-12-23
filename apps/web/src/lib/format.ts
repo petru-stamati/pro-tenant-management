@@ -31,6 +31,19 @@ export function formatApartment(name: string | null | undefined) {
   return name.split(/\s+[—–-]\s+/).map(unshout).join(" · ");
 }
 
+/** Separates a trailing flat number ("… Ap 502") from the rest of the name. */
+export function splitUnit(name: string | null | undefined) {
+  const full = formatApartment(name);
+  const match = full.match(/^(.+?)(?:\s*[·,]\s*|\s+)((?:ap|apt)\.?\s*\d+\w*)$/i);
+  return match ? { building: match[1], unit: match[2] } : { building: full, unit: null };
+}
+
+/** For narrow lines that get cut off: lead with the part that differs between neighbours. */
+export function unitFirst(name: string | null | undefined) {
+  const { building, unit } = splitUnit(name);
+  return unit ? `${unit} · ${building}` : building;
+}
+
 /** "475.00 RON" — always two decimals, for Tasks and the maintenance screens. */
 export function formatMoneyRON(amount: number | string) {
   return `${Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} RON`;

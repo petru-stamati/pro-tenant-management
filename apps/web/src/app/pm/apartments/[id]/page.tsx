@@ -56,7 +56,7 @@ export default function ApartmentDetailPage() {
 
   return (
     <div className="mx-auto max-w-[1100px]">
-      <p className="mb-1 text-[12px] text-muted-foreground">Apartments / {apartment.name}</p>
+      <p className="mb-1 text-[12px] text-muted-foreground max-md:hidden">Apartments / {apartment.name}</p>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="mb-1 font-heading text-[32px] font-semibold tracking-[-0.7px] break-words max-md:text-[24px] max-md:leading-tight">{apartment.name}</h1>

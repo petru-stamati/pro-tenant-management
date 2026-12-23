@@ -18,7 +18,7 @@ import { Slash } from "@/components/ui/slash";
 import { MobileTopActions, TopBarButton, useMobileChrome } from "@/components/mobile/chrome-context";
 import { NotificationsButton } from "@/components/mobile/notifications-sheet";
 import { ProgressBar, SectionHeader, SeeAll, mButton, mCard, mLabel, mTitle, mValue } from "@/components/mobile/parts";
-import { formatApartment, formatRON, shortDate, taskAge } from "@/lib/format";
+import { formatRON, shortDate, taskAge, unitFirst } from "@/lib/format";
 import type { WorkItem } from "@/lib/work-items";
 import { cn } from "@/lib/utils";
 
@@ -159,7 +159,7 @@ export function PmHomeMobile({ greeting }: { greeting: string }) {
           {expirations.slice(0, 3).map((lease) => (
             <Link key={lease.id} href={`/pm/apartments/${lease.apartment.id}`} className="flex min-h-11 items-center gap-3 border-t border-divider px-4 py-2.5">
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] font-semibold">{formatApartment(lease.apartment.name)}</span>
+                <span className="block truncate text-[13.5px] font-semibold">{unitFirst(lease.apartment.name)}</span>
                 <span className="block truncate text-[12px] text-muted-foreground">
                   {lease.tenant.firstName} {lease.tenant.lastName}
                 </span>
@@ -188,7 +188,7 @@ function NeedsRow({ item, onAssign }: { item: WorkItem; onAssign: () => void }) 
       <TaskTypeIcon type={item.type} size={34} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[14px] font-semibold">{item.title}</span>
-        <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">{item.apartment}</span>
+        <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">{unitFirst(item.apartment)}</span>
       </span>
       <span className={cn("font-mono text-[12.5px] font-semibold whitespace-nowrap", age.overdue && "text-destructive")}>{age.label}</span>
     </>

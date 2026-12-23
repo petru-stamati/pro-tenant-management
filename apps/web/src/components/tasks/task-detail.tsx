@@ -43,7 +43,7 @@ import {
   type PanelFact,
 } from "@/components/tasks/panel-parts";
 import { ApiError } from "@/lib/api-client";
-import { calendarDaysBetween, dateFormatter, formatApartment, formatEUR, relativeDays, shortDate, taskAge } from "@/lib/format";
+import { calendarDaysBetween, dateFormatter, formatApartment, formatEUR, relativeDays, shortDate, splitUnit, taskAge } from "@/lib/format";
 import { cleanTitle, taskType } from "@/lib/work-items";
 import { cn } from "@/lib/utils";
 
@@ -132,9 +132,7 @@ function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { ta
   const busy = update.isPending || reminding;
 
   const apartmentLabel = formatApartment(task.apartment?.name);
-  const parts = apartmentLabel.split(" · ");
-  const unit = task.apartment ? parts[parts.length - 1] : null;
-  const building = task.apartment && parts.length > 1 ? parts.slice(0, -1).join(" · ") : apartmentLabel;
+  const { building, unit } = splitUnit(task.apartment?.name);
   const title = isLease
     ? `${isRenewal ? "Renew" : "Sign"} lease${unit ? ` · ${unit}` : ""}`
     : cleanTitle(task.title, task.apartment?.name);

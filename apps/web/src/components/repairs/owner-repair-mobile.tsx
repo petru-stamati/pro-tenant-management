@@ -10,7 +10,7 @@ import { mButton, mCard, mLabel } from "@/components/mobile/parts";
 import { RepairProgress } from "@/components/mobile/repair-progress";
 import { DecideQuoteDialog, QueueNav, pendingProposal, type Decision } from "@/components/repairs/approval-queue";
 import { reportedBy, repairStage } from "@/components/tasks/repair-shared";
-import { formatApartment, formatEUR, formatMoneyRON, dateFormatter, shortDate } from "@/lib/format";
+import { formatEUR, formatMoneyRON, dateFormatter, shortDate, unitFirst } from "@/lib/format";
 import { cleanTitle } from "@/lib/work-items";
 import { cn } from "@/lib/utils";
 
@@ -81,7 +81,7 @@ export function OwnerRepairMobile({
         )}
         <h1 className="font-heading text-[24px] leading-tight font-semibold tracking-[-0.5px] break-words">{title}</h1>
         <p className="mt-1 text-[13.5px] text-muted-foreground">
-          {formatApartment(request.apartment.name)} · Reported {shortDate(request.createdAt)}
+          {unitFirst(request.apartment.name)} · Reported {shortDate(request.createdAt)}
         </p>
       </div>
 

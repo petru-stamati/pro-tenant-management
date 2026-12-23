@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ApiError } from "@/lib/api-client";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 import { ListCard } from "@/components/mobile/list-card";
-import { formatApartment } from "@/lib/format";
+import { unitFirst } from "@/lib/format";
 
 export default function TenantsPage() {
   const { data: allTenants, isLoading } = useTenants();
@@ -65,7 +65,7 @@ export default function TenantsPage() {
             <ListCard
               key={t.id}
               title={`${t.firstName} ${t.lastName}`}
-              subtitle={t.leases?.[0] ? formatApartment(t.leases[0].apartment.name) : "No active lease"}
+              subtitle={t.leases?.[0] ? unitFirst(t.leases[0].apartment.name) : "No active lease"}
               aside={<InviteTenantDialog tenantId={t.id} tenantName={`${t.firstName} ${t.lastName}`} />}
             >
               <div className="flex flex-col">

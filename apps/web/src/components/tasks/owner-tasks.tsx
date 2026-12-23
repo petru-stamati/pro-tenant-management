@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDownIcon, ChevronRightIcon, CircleCheckIcon } from "lucide-react";
 import { useWorkItems } from "@/hooks/use-work-items";
 import { useScope } from "@/lib/scope-context";
-import { calendarDaysBetween, shortDate } from "@/lib/format";
+import { calendarDaysBetween, shortDate, splitUnit } from "@/lib/format";
 import { approvedContractor, type WorkItem } from "@/lib/work-items";
 import { Slash } from "@/components/ui/slash";
 import { DecisionCard } from "@/components/tasks/decision-card";
@@ -114,7 +114,7 @@ export function OwnerTasks() {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13.5px] font-semibold">
                 {item.title}
-                {item.apartmentId && ` · ${item.apartment.split(" · ").pop()}`}
+                {item.apartmentId && ` · ${splitUnit(item.apartment).unit ?? item.apartment.split(" · ").pop()}`}
               </span>
               <span className="block truncate text-[12px] text-muted-foreground">{status.text}</span>
             </span>

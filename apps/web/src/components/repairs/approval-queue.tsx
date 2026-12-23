@@ -15,7 +15,7 @@ import {
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api-client";
-import { calendarDaysBetween, formatApartment, formatMoneyRON } from "@/lib/format";
+import { calendarDaysBetween, formatMoneyRON, unitFirst } from "@/lib/format";
 import { recordKeys, useScoped } from "@/lib/scope-context";
 import { cleanTitle, latestProposal } from "@/lib/work-items";
 import { cn } from "@/lib/utils";
@@ -225,10 +225,10 @@ function ApprovalCard({ request }: { request: MaintenanceRequestSummary }) {
       >
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <Link href={href} className="block truncate text-[15px] font-semibold hover:underline">
+            <Link href={href} className="line-clamp-2 text-[15px] font-semibold break-words hover:underline">
               {title}
             </Link>
-            <p className="mt-0.5 truncate text-[13px] font-medium text-ink-2">{formatApartment(request.apartment?.name)}</p>
+            <p className="mt-0.5 truncate text-[13px] font-medium text-ink-2">{unitFirst(request.apartment?.name)}</p>
             <p className="mt-px truncate text-[12px] text-muted-foreground">
               {request.urgent && <span className="font-semibold text-destructive">Urgent · </span>}
               {proposal.contractorName ? `${proposal.contractorName} · ` : ""}
