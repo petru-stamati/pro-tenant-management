@@ -8,7 +8,6 @@ import {
   useMaintenanceComments,
   useDecideProposal,
   useCreateComment,
-  type MaintenanceStatus,
 } from "@/hooks/use-maintenance";
 import { downloadDocument } from "@/hooks/use-documents";
 import { useDocumentBlobUrl } from "@/hooks/use-document-blob-url";
@@ -16,10 +15,9 @@ import { useLatestExchangeRate } from "@/hooks/use-exchange-rate";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusChip } from "@/components/status-chip";
-import { Slash } from "@/components/ui/slash";
+import { RepairStepper } from "@/components/tasks/repair-shared";
 import { ApiError } from "@/lib/api-client";
-import { formatRON, formatEUR, dateFormatter } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { formatApartment, formatMoneyRON, formatEUR, dateFormatter } from "@/lib/format";
 
 const STATUS_LABEL: Record<string, string> = {
   REPORTED: "Reported",
@@ -38,31 +36,6 @@ const STATUS_LABEL: Record<string, string> = {
 // were kept to avoid a data migration; only the display layer changed.
 // The ≈EUR figures shown alongside them are a reference conversion at
 // today's BNR rate, not the source of truth.
-const STEPS: MaintenanceStatus[] = ["REPORTED", "TRIAGED", "PROPOSAL_CREATED", "PENDING_OWNER_APPROVAL", "IN_PROGRESS", "REPAIRED", "COMPLETED"];
-
-function Stepper({ status }: { status: MaintenanceStatus }) {
-  if (status === "CANCELLED") return <StatusChip tone="unpaid">Cancelled</StatusChip>;
-  const currentIndex = STEPS.indexOf(status);
-  return (
-    <div className="flex items-center gap-1.5 overflow-x-auto py-1">
-      {STEPS.map((s, i) => (
-        <div key={s} className="flex shrink-0 items-center gap-1.5">
-          {i > 0 && <Slash width={3} height={10} className={i <= currentIndex ? "bg-primary" : "bg-border"} />}
-          <span
-            className={cn(
-              "text-[11.5px] font-medium whitespace-nowrap",
-              i < currentIndex ? "text-primary" : i === currentIndex ? "text-foreground font-semibold" : "text-muted-foreground",
-            )}
-          >
-            {i < currentIndex && "✓ "}
-            {STATUS_LABEL[s]}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function PhotoThumb({ documentId, fileName }: { documentId: string; fileName: string }) {
   const { url, failed } = useDocumentBlobUrl(documentId);
   return (
@@ -112,17 +85,17 @@ export default function OwnerMaintenanceDetailPage() {
   return (
     <div className="mx-auto max-w-[1100px]">
       <p className="mb-1 text-[12px] text-muted-foreground">
-        Maintenance / {request.apartment.name} / {request.title}
+        Maintenance / {formatApartment(request.apartment.name)} / {request.title}
       </p>
       <div className="mb-1 flex items-center gap-2">
         <h1 className="font-heading text-[22px] font-semibold">{request.title}</h1>
         {request.urgent && <StatusChip tone="unpaid">Urgent</StatusChip>}
       </div>
       <p className="mb-3 text-[13px] text-muted-foreground">
-        {request.apartment.name} · Reported {dateFormatter.format(new Date(request.createdAt))}
+        {formatApartment(request.apartment.name)} · Reported {dateFormatter.format(new Date(request.createdAt))}
       </p>
       <div className="mb-6 rounded-[14px] border border-border bg-card px-4 py-3 shadow-sm">
-        <Stepper status={request.status} />
+        <RepairStepper status={request.status} />
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_380px]">
@@ -149,21 +122,21 @@ export default function OwnerMaintenanceDetailPage() {
                   {pendingProposal.lineItems.map((li) => (
                     <div key={li.id} className="flex items-center justify-between text-[13px]">
                       <span className="text-muted-foreground">{li.description}</span>
-                      <span className="font-mono-tabular font-mono">{formatRON(li.priceEUR)}</span>
+                      <span className="font-mono-tabular font-mono whitespace-nowrap">{formatMoneyRON(li.priceEUR)}</span>
                     </div>
                   ))}
                 </div>
               )}
               <div className="mt-2 flex items-center justify-between border-t-[1.5px] border-foreground pt-2">
                 <span className="text-[13px] text-muted-foreground">Total</span>
-                <div className="font-mono-tabular font-mono text-lg font-semibold">{formatRON(pendingProposal.costEUR)}</div>
+                <div className="font-mono-tabular font-mono text-lg font-semibold">{formatMoneyRON(pendingProposal.costEUR)}</div>
               </div>
               {previousProposal && (
                 <div className="mt-2 flex items-center justify-between text-[12px] text-muted-foreground">
-                  <span className="line-through">v{previousProposal.version}: {formatRON(previousProposal.costEUR)}</span>
+                  <span className="line-through">v{previousProposal.version}: {formatMoneyRON(previousProposal.costEUR)}</span>
                   {savingRON !== 0 && (
                     <span className={savingRON > 0 ? "font-medium text-primary" : "font-medium text-destructive"}>
-                      {savingRON > 0 ? `Saves ${formatRON(savingRON)}` : `+${formatRON(Math.abs(savingRON))}`}
+                      {savingRON > 0 ? `Saves ${formatMoneyRON(savingRON)}` : `+${formatMoneyRON(Math.abs(savingRON))}`}
                     </span>
                   )}
                 </div>
@@ -200,8 +173,8 @@ export default function OwnerMaintenanceDetailPage() {
         <div className="lg:sticky lg:top-6 lg:self-start">
           {pendingProposal ? (
             <div className="rounded-[16px] border border-border bg-card p-5 shadow-[0_12px_32px_rgba(20,23,15,.07)]">
-              <div className="font-mono-tabular font-mono text-[34px] font-semibold tracking-[-0.8px]">
-                {formatRON(pendingProposal.costEUR)}
+              <div className="font-mono-tabular font-mono text-[34px] font-semibold tracking-[-0.8px] whitespace-nowrap">
+                {formatMoneyRON(pendingProposal.costEUR)}
               </div>
               {eurFor(pendingProposal.costEUR) && (
                 <div className="mb-4 text-[12.5px] text-muted-foreground">≈{eurFor(pendingProposal.costEUR)}</div>
@@ -236,7 +209,7 @@ export default function OwnerMaintenanceDetailPage() {
                       {p.contractorName ? ` — ${p.contractorName}` : ""}
                     </span>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-tabular font-mono">{formatRON(p.costEUR)}</span>
+                      <span className="font-mono-tabular font-mono whitespace-nowrap">{formatMoneyRON(p.costEUR)}</span>
                       <StatusChip tone={p.status === "APPROVED" ? "paid" : p.status === "REJECTED" ? "unpaid" : "open"}>
                         {p.status.toLowerCase()}
                       </StatusChip>

@@ -1,364 +1,386 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Building2Icon, ChevronRightIcon, CircleXIcon, WrenchIcon } from "lucide-react";
 import {
-  useMaintenanceRequest,
-  useMaintenanceComments,
-  useChangeMaintenanceStatus,
-  useCancelMaintenanceRequest,
-  useCreateProposal,
   useCreateComment,
+  useMaintenanceComments,
+  useMaintenanceRequest,
+  type MaintenanceRequestDetail,
+  type MaintenanceProposal,
 } from "@/hooks/use-maintenance";
-import { useUploadDocument, useDeleteDocument, downloadDocument } from "@/hooks/use-documents";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Slash } from "@/components/ui/slash";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
-import { StatusChip } from "@/components/status-chip";
-import { LineItemsEditor, draftsToLineItems, type LineItemDraft } from "@/components/line-items-editor";
-import { ApiError } from "@/lib/api-client";
-import { formatRON, dateFormatter } from "@/lib/format";
-
-const STATUS_LABEL: Record<string, string> = {
-  REPORTED: "Reported",
-  TRIAGED: "Inspected",
-  PROPOSAL_CREATED: "Quote proposed",
-  PENDING_OWNER_APPROVAL: "Pending owner approval",
-  IN_PROGRESS: "In progress",
-  REPAIRED: "Repaired",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-};
+import { RepairPhotos } from "@/components/tasks/repair-photos";
+import {
+  RepairStepper,
+  inStageSince,
+  repairEvents,
+  repairStep,
+  reportedBy,
+  useRepairActions,
+  waitingSince,
+  type RepairAction,
+} from "@/components/tasks/repair-shared";
+import { calendarDaysBetween, dateFormatter, formatApartment, formatMoneyRON, shortDate } from "@/lib/format";
+import { approvedContractor, cleanTitle, latestProposal, type Party } from "@/lib/work-items";
+import { cn } from "@/lib/utils";
 
 export default function MaintenanceDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { data: request, isLoading } = useMaintenanceRequest(id);
-  const { data: comments } = useMaintenanceComments(id);
-  const changeStatus = useChangeMaintenanceStatus(id);
-  const createProposal = useCreateProposal(id);
-  const createComment = useCreateComment(id);
-  const [proposalOpen, setProposalOpen] = useState(false);
-  const [proposalForm, setProposalForm] = useState({ contractorName: "", costEUR: "", description: "" });
-  const [proposalLineItems, setProposalLineItems] = useState<LineItemDraft[]>([]);
-  const [commentBody, setCommentBody] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const upload = useUploadDocument();
-  const deleteDocument = useDeleteDocument();
-  const queryClient = useQueryClient();
+  const { data: request, isError } = useMaintenanceRequest(id);
 
-  if (isLoading || !request) return <p className="text-sm text-muted-foreground">Loading…</p>;
-
-  async function markTriaged() {
-    try {
-      await changeStatus.mutateAsync({ toStatus: "TRIAGED" });
-      toast.success("Marked as inspected");
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Something went wrong.");
-    }
+  if (!request) {
+    return <p className="text-sm text-muted-foreground">{isError ? "This repair could not be loaded." : "Loading…"}</p>;
   }
+  return <RepairDetail key={request.id} request={request} />;
+}
 
-  async function markRepaired() {
-    try {
-      await changeStatus.mutateAsync({ toStatus: "REPAIRED" });
-      toast.success("Marked as repaired");
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Something went wrong.");
-    }
-  }
+const PILL_TONE: Record<Party, string> = {
+  You: "bg-accent text-accent-foreground",
+  Owner: "bg-info-soft text-info",
+  Manager: "bg-info-soft text-info",
+  Tenant: "bg-warning-soft text-warning-ink",
+  Contractor: "bg-muted text-ink-2",
+};
 
-  async function markCompleted() {
-    try {
-      await changeStatus.mutateAsync({ toStatus: "COMPLETED" });
-      toast.success("Marked as completed");
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Something went wrong.");
-    }
-  }
+const card = "rounded-2xl border border-border bg-card";
+const eyebrow = "text-[10.5px] font-semibold tracking-[1.2px] text-muted-foreground uppercase";
 
-  async function submitProposal(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    const resolvedLineItems = draftsToLineItems(proposalLineItems);
-    try {
-      await createProposal.mutateAsync(
-        resolvedLineItems.length
-          ? { description: proposalForm.description, lineItems: resolvedLineItems }
-          : { contractorName: proposalForm.contractorName, costEUR: Number(proposalForm.costEUR), description: proposalForm.description },
-      );
-      toast.success("Proposal sent for owner approval");
-      setProposalOpen(false);
-      setProposalForm({ contractorName: "", costEUR: "", description: "" });
-      setProposalLineItems([]);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
-    }
-  }
+function RepairDetail({ request }: { request: MaintenanceRequestDetail }) {
+  const { run, dialogs, busy } = useRepairActions(request);
+  const step = repairStep(request);
+  const open = request.status !== "COMPLETED" && request.status !== "CANCELLED";
+  const title = cleanTitle(request.title, request.apartment.name);
+  const by = reportedBy(request);
+  const proposal = latestProposal(request.proposals);
+  const contractor = approvedContractor(request.proposals) ?? proposal?.contractorName;
+  const tenant = request.apartment.currentLease?.tenant;
+  const events = repairEvents(request);
+  const pill = step.party
+    ? PILL_TONE[step.party]
+    : request.status === "CANCELLED"
+      ? "bg-danger-soft text-destructive"
+      : "bg-accent text-accent-foreground";
 
-  async function submitComment(e: React.FormEvent) {
-    e.preventDefault();
-    if (!commentBody.trim()) return;
-    await createComment.mutateAsync({ body: commentBody });
-    setCommentBody("");
-  }
-
-  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      await upload.mutateAsync({ file, category: "MAINTENANCE", maintenanceRequestId: id });
-      queryClient.invalidateQueries({ queryKey: ["maintenance-requests", "detail", id] });
-      toast.success("Photo attached");
-    } catch {
-      toast.error("Upload failed");
-    } finally {
-      e.target.value = "";
-    }
-  }
-
-  async function handlePhotoDelete(docId: string) {
-    if (!window.confirm("Delete this photo?")) return;
-    try {
-      await deleteDocument.mutateAsync(docId);
-      queryClient.invalidateQueries({ queryKey: ["maintenance-requests", "detail", id] });
-    } catch {
-      toast.error("Could not delete photo");
-    }
-  }
+  const facts = [
+    request.owner && { label: "Owner", value: request.owner.companyName },
+    tenant && { label: "Tenant", value: `${tenant.firstName} ${tenant.lastName}` },
+    contractor && { label: "Contractor", value: contractor },
+    { label: "Reported", value: dateFormatter.format(new Date(request.createdAt)) },
+  ].filter((f): f is { label: string; value: string } => !!f);
 
   return (
-    <div className="mx-auto max-w-[800px]">
-      <div className="mb-5">
-        <div className="mb-1 flex items-center gap-2">
-          <h1 className="text-[22px] font-semibold">{request.title}</h1>
-          {request.urgent && <StatusChip tone="unpaid">Urgent</StatusChip>}
-        </div>
-        <p className="text-[13px] text-muted-foreground">
-          {request.apartment.name} · Reported {dateFormatter.format(new Date(request.createdAt))}
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-[22px] lg:px-2">
+      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-muted-foreground">
+        <Link href="/pm/tasks" className="text-accent-foreground">
+          Tasks
+        </Link>
+        <ChevronRightIcon className="h-[13px] w-[13px] shrink-0" aria-hidden="true" />
+        <Link href="/pm/maintenance" className="hover:underline">
+          Repairs
+        </Link>
+        <ChevronRightIcon className="h-[13px] w-[13px] shrink-0" aria-hidden="true" />
+        <span aria-current="page" className="truncate text-foreground">
+          {title}
+        </span>
+      </nav>
 
-      <div className="mb-5 rounded-[14px] border border-border bg-card p-5 shadow-sm">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-[13px] font-medium text-muted-foreground">Status</span>
-          <StatusChip tone={request.status === "COMPLETED" ? "done" : request.status === "CANCELLED" ? "unpaid" : "progress"}>
-            {STATUS_LABEL[request.status]}
-          </StatusChip>
-        </div>
-        <p className="text-[13.5px]">{request.description}</p>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          {request.status === "REPORTED" && (
-            <Button size="sm" onClick={markTriaged} disabled={changeStatus.isPending}>
-              Mark as inspected
-            </Button>
-          )}
-          {(request.status === "TRIAGED" || request.status === "PROPOSAL_CREATED") && (
-            <Dialog open={proposalOpen} onOpenChange={setProposalOpen}>
-              <DialogTrigger render={<Button size="sm" />}>Attach repair proposal</DialogTrigger>
-              <DialogContent className="sm:max-w-sm">
-                <DialogHeader>
-                  <DialogTitle>Repair proposal</DialogTitle>
-                </DialogHeader>
-                <form onSubmit={submitProposal} className="flex flex-col gap-4">
-                  <div className="flex flex-col gap-2">
-                    <Label>Description</Label>
-                    <Textarea
-                      required
-                      rows={3}
-                      value={proposalForm.description}
-                      onChange={(e) => setProposalForm((f) => ({ ...f, description: e.target.value }))}
-                    />
-                  </div>
-                  <LineItemsEditor
-                    items={proposalLineItems}
-                    onChange={setProposalLineItems}
-                    label="Itemized quote — optional"
-                  />
-                  {proposalLineItems.length === 0 && (
-                    <>
-                      <div className="flex flex-col gap-2">
-                        <Label>Or: single contractor — Contractor</Label>
-                        <Input
-                          value={proposalForm.contractorName}
-                          onChange={(e) => setProposalForm((f) => ({ ...f, contractorName: e.target.value }))}
-                        />
-                      </div>
-                      <div className="flex flex-col gap-2">
-                        <Label>Cost (RON)</Label>
-                        <Input
-                          type="number"
-                          value={proposalForm.costEUR}
-                          onChange={(e) => setProposalForm((f) => ({ ...f, costEUR: e.target.value }))}
-                        />
-                      </div>
-                    </>
-                  )}
-                  {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-                  <DialogFooter>
-                    <Button
-                      type="submit"
-                      disabled={
-                        createProposal.isPending ||
-                        (proposalLineItems.length === 0 && (!proposalForm.contractorName || !proposalForm.costEUR))
-                      }
-                    >
-                      {createProposal.isPending ? "Sending…" : "Send to owner"}
-                    </Button>
-                  </DialogFooter>
-                </form>
-              </DialogContent>
-            </Dialog>
-          )}
-          {request.status === "IN_PROGRESS" && (
-            <Button size="sm" onClick={markRepaired} disabled={changeStatus.isPending}>
-              Mark as repaired
-            </Button>
-          )}
-          {request.status === "REPAIRED" && (
-            <Button size="sm" onClick={markCompleted} disabled={changeStatus.isPending}>
-              Mark as completed
-            </Button>
-          )}
-          {request.status !== "COMPLETED" && request.status !== "CANCELLED" && <CancelButton id={id} />}
-        </div>
-      </div>
-
-      {request.proposals && request.proposals.length > 0 && (
-        <div className="mb-5">
-          <h3 className="mb-3 text-[14.5px] font-semibold">Proposals</h3>
-          <div className="flex flex-col gap-2">
-            {request.proposals.map((p) => (
-              <div key={p.id} className="rounded-[12px] border border-border bg-card p-4 shadow-sm">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="font-medium">v{p.version}{p.contractorName ? ` — ${p.contractorName}` : ""}</div>
-                    <p className="mt-0.5 text-[12.5px] text-muted-foreground">{p.description}</p>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-mono-tabular font-mono font-semibold">{formatRON(p.costEUR)}</div>
-                    <StatusChip tone={p.status === "APPROVED" ? "paid" : p.status === "REJECTED" ? "unpaid" : "open"}>
-                      {p.status.toLowerCase()}
-                    </StatusChip>
-                  </div>
-                </div>
-                {p.lineItems && p.lineItems.length > 0 && (
-                  <div className="mt-2.5 flex flex-col gap-1 border-t border-border pt-2.5">
-                    {p.lineItems.map((li) => (
-                      <div key={li.id} className="flex items-center justify-between text-[12.5px]">
-                        <span className="text-muted-foreground">{li.description}</span>
-                        <span className="font-mono-tabular font-mono">{formatRON(li.priceEUR)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
+      <div className="flex flex-wrap items-start gap-5">
+        <span aria-hidden="true" className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] bg-warning-soft text-warning-ink">
+          <WrenchIcon className="h-6 w-6" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.8px]">{title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[14px] text-muted-foreground">
+            <span className="flex items-center gap-1.5 font-medium whitespace-nowrap text-foreground">
+              <Building2Icon className="h-[15px] w-[15px]" aria-hidden="true" />
+              {formatApartment(request.apartment.name)}
+            </span>
+            <span>
+              Reported {dateFormatter.format(new Date(request.createdAt))}
+              {by ? ` by ${by}` : ""}
+            </span>
+            {request.owner && <span>{request.owner.companyName}</span>}
+            {request.urgent && open && (
+              <span className="flex items-center gap-1.5 font-semibold text-destructive">
+                <Slash width={4} height={14} className="bg-destructive" />
+                Urgent
+              </span>
+            )}
           </div>
         </div>
-      )}
+        <span className={cn("inline-flex h-[34px] items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap", pill)}>
+          <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-current" />
+          {step.status}
+        </span>
+      </div>
 
-      <div className="mb-5">
-        <h3 className="mb-3 text-[14.5px] font-semibold">Photos</h3>
-        <div className="mb-3 flex flex-col gap-2">
-          <Label>Attach a photo — before/after, condition, whatever's useful</Label>
-          <Input type="file" accept="image/*" onChange={handlePhotoUpload} disabled={upload.isPending} />
+      <div className="rounded-[14px] border border-border bg-card px-6 py-[18px]">
+        <RepairStepper status={request.status} />
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-[22px] lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="order-2 flex min-w-0 flex-col gap-[22px] lg:order-1">
+          <section className={cn(card, "px-6 py-[22px]")}>
+            <h2 className={cn(eyebrow, "mb-2 font-sans")}>What happened</h2>
+            <p className="text-[15px] leading-[1.6] break-words whitespace-pre-line">{request.description}</p>
+          </section>
+
+          {proposal && <QuoteCard request={request} proposal={proposal} onNewVersion={() => run("quote")} />}
+
+          <RepairPhotos request={request} />
+
+          <Discussion requestId={request.id} />
         </div>
-        {request.documents && request.documents.length > 0 ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {request.documents.map((d) => (
-              <div key={d.id} className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => downloadDocument(d.id, d.fileName)}
-                  className="flex-1 truncate rounded-md border border-border px-2 py-1.5 text-left text-[12px] hover:border-primary"
-                >
-                  {d.fileName}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePhotoDelete(d.id)}
-                  className="rounded-md border border-border px-1.5 py-1 text-[11px] text-destructive"
-                  title="Delete"
-                >
-                  ×
-                </button>
+
+        <div className="order-1 flex flex-col gap-4 lg:order-2">
+          <section className="relative overflow-hidden rounded-2xl bg-[#14170f] px-[22px] py-5 text-white dark:border dark:border-border">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-10 -right-5 h-[200px] w-10 bg-primary opacity-35"
+              style={{ transform: "skewX(-16deg)" }}
+            />
+            <p className="text-[10.5px] font-semibold tracking-[1.2px] text-[#b5bab2] uppercase">Next step</p>
+            <h2 className="relative mt-2 text-[18px] leading-[1.3] font-semibold">{step.headline}</h2>
+            {open && <p className="relative mt-1.5 text-[13px] text-[#b5bab2]">{waitingSince(request)}</p>}
+            {step.primary && (
+              <div className="relative mt-4 flex flex-col gap-2">
+                <NextButton action={step.primary} onRun={run} disabled={busy} primary />
+                {step.secondary && <NextButton action={step.secondary} onRun={run} disabled={busy} />}
+              </div>
+            )}
+          </section>
+
+          <dl className={cn(card, "px-5 py-1.5")}>
+            {facts.map((f) => (
+              <div key={f.label} className="flex justify-between gap-3 border-b border-divider py-3 text-[13.5px] last:border-0">
+                <dt className="text-muted-foreground">{f.label}</dt>
+                <dd className="min-w-0 text-right font-medium">{f.value}</dd>
               </div>
             ))}
-          </div>
-        ) : (
-          <p className="text-[13px] text-muted-foreground">No photos yet.</p>
-        )}
-      </div>
+          </dl>
 
-      <div>
-        <h3 className="mb-3 text-[14.5px] font-semibold">Comments</h3>
-        <div className="mb-3 flex flex-col gap-2">
-          {comments?.map((c) => (
-            <div key={c.id} className="rounded-[12px] border border-border bg-card p-3 text-[13px] shadow-sm">
-              {c.body}
-              <div className="mt-1 text-xs text-muted-foreground">
-                {dateFormatter.format(new Date(c.createdAt))}
-                {c.visibleToTenant && " · visible to tenant"}
-              </div>
-            </div>
-          ))}
-          {comments?.length === 0 && <p className="text-sm text-muted-foreground">No comments yet.</p>}
+          <section className={cn(card, "px-5 py-[18px]")}>
+            <h2 className="mb-3 text-[15px] font-semibold">Activity</h2>
+            <ol>
+              {events.map((e) => (
+                <li key={e.id} className="flex gap-2.5 py-1.5">
+                  <span aria-hidden="true" className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", e.dot)} />
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium break-words">{e.text}</p>
+                    <p className="font-mono text-[12px] text-muted-foreground">{e.at}</p>
+                  </div>
+                </li>
+              ))}
+              {events.length === 0 && <li className="text-[13px] text-muted-foreground">Opened {shortDate(inStageSince(request))}</li>}
+            </ol>
+          </section>
+
+          {open && (
+            <button
+              type="button"
+              onClick={() => run("cancel")}
+              className="flex h-[34px] items-center gap-1.5 self-start px-1 text-[13px] font-medium text-destructive"
+            >
+              <CircleXIcon className="h-[15px] w-[15px]" aria-hidden="true" />
+              Cancel this repair
+            </button>
+          )}
         </div>
-        <form onSubmit={submitComment} className="flex flex-col gap-2">
-          <Textarea
-            value={commentBody}
-            onChange={(e) => setCommentBody(e.target.value)}
-            placeholder="e.g. Cleaning scheduled for the 14th, paint job still remaining…"
-            rows={3}
-          />
-          <Button type="submit" className="self-end" disabled={createComment.isPending || !commentBody.trim()}>
-            Send
-          </Button>
-        </form>
       </div>
+      {dialogs}
     </div>
   );
 }
 
-function CancelButton({ id }: { id: string }) {
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("");
-  const cancel = useCancelMaintenanceRequest(id);
+function NextButton({
+  action,
+  onRun,
+  disabled,
+  primary,
+}: {
+  action: { label: string; action: RepairAction };
+  onRun: (a: RepairAction) => void;
+  disabled: boolean;
+  primary?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => onRun(action.action)}
+      className={cn(
+        "h-[42px] rounded-[10px] text-[14px] text-white disabled:opacity-60",
+        primary ? "bg-primary font-semibold hover:bg-primary/90" : "border border-[#3a403b] font-medium hover:bg-white/5",
+      )}
+    >
+      {action.label}
+    </button>
+  );
+}
 
-  async function handleCancel(e: React.FormEvent) {
+const PROPOSAL_STATUS: Record<MaintenanceProposal["status"], { label: string; tone: string }> = {
+  PENDING: { label: "Sent to owner", tone: "bg-warning-soft text-warning-ink" },
+  APPROVED: { label: "Approved", tone: "bg-accent text-accent-foreground" },
+  REJECTED: { label: "Declined", tone: "bg-danger-soft text-destructive" },
+  SUPERSEDED: { label: "Replaced", tone: "bg-muted text-ink-2" },
+};
+
+function QuoteCard({
+  request,
+  proposal,
+  onNewVersion,
+}: {
+  request: MaintenanceRequestDetail;
+  proposal: MaintenanceProposal;
+  onNewVersion: () => void;
+}) {
+  const status = PROPOSAL_STATUS[proposal.status];
+  const days = Math.max(0, calendarDaysBetween(proposal.createdAt));
+  const older = (request.proposals ?? []).filter((p) => p.id !== proposal.id).sort((a, b) => b.version - a.version);
+  const canRevise = ["TRIAGED", "PROPOSAL_CREATED", "PENDING_OWNER_APPROVAL"].includes(request.status);
+  const lines = proposal.lineItems?.length
+    ? proposal.lineItems
+    : [{ id: proposal.id, description: proposal.contractorName ? `Work by ${proposal.contractorName}` : "Quoted work", priceEUR: proposal.costEUR }];
+  // The request description is already shown above; only print the quote's own note if it says something else.
+  const note = proposal.description.trim() !== request.description.trim() ? proposal.description : null;
+  const cell = "px-6 py-3.5 border-t border-divider";
+  const amount = "text-right font-mono font-medium font-mono-tabular whitespace-nowrap";
+
+  return (
+    <section className={cn(card, "overflow-hidden")}>
+      <div className="flex flex-wrap items-center gap-3 border-b border-divider px-6 py-[18px]">
+        <h2 className="text-[17px] font-semibold">Quote</h2>
+        <span className="rounded-md bg-muted px-[7px] py-0.5 font-mono text-[11px] font-semibold text-ink-2">v{proposal.version}</span>
+        <span className={cn("rounded-full px-2.5 py-[3px] text-[12px] font-semibold", status.tone)}>
+          {status.label}
+          {proposal.status === "PENDING" && ` · ${days === 0 ? "today" : `${days} ${days === 1 ? "day" : "days"} ago`}`}
+        </span>
+        <span className="flex-1" />
+        {canRevise && (
+          <button
+            type="button"
+            onClick={onNewVersion}
+            className="h-[34px] rounded-[9px] border border-line-strong bg-card px-3 text-[13px] font-medium text-ink-2 hover:bg-muted/60"
+          >
+            + New version
+          </button>
+        )}
+      </div>
+      {note && <p className="px-6 py-3 text-[13.5px] break-words whitespace-pre-line text-muted-foreground">{note}</p>}
+      <table className="w-full border-collapse text-[14px]">
+        <thead>
+          <tr className="bg-surface-2">
+            <th scope="col" className={cn(eyebrow, "px-6 py-2.5 text-left")}>
+              Item
+            </th>
+            <th scope="col" className={cn(eyebrow, "px-6 py-2.5 text-right")}>
+              Amount
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((line) => (
+            <tr key={line.id}>
+              <td className={cn(cell, "break-words")}>{line.description}</td>
+              <td className={cn(cell, amount)}>{formatMoneyRON(line.priceEUR)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td className="border-t border-border px-6 py-4 font-semibold">Total</td>
+            <td className="font-mono-tabular border-t border-border px-6 py-4 text-right font-mono text-[20px] font-semibold whitespace-nowrap">
+              {formatMoneyRON(proposal.costEUR)}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+      {older.length > 0 && (
+        <details className="border-t border-divider px-6 py-3">
+          <summary className="cursor-pointer text-[13px] font-medium text-accent-foreground">
+            {older.length} earlier {older.length === 1 ? "version" : "versions"}
+          </summary>
+          <ul className="mt-2 flex flex-col gap-2">
+            {older.map((p) => {
+              const difference = Number(p.costEUR) - Number(proposal.costEUR);
+              return (
+                <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
+                  <span className="font-mono font-semibold">v{p.version}</span>
+                  <span className="text-muted-foreground">
+                    {dateFormatter.format(new Date(p.createdAt))} · {PROPOSAL_STATUS[p.status].label}
+                    {p.contractorName ? ` · ${p.contractorName}` : ""}
+                  </span>
+                  <span className="flex-1" />
+                  <span className="font-mono-tabular font-mono whitespace-nowrap">{formatMoneyRON(p.costEUR)}</span>
+                  {difference !== 0 && (
+                    <span className="font-mono-tabular font-mono whitespace-nowrap text-muted-foreground">
+                      {difference > 0 ? "+" : "−"}
+                      {formatMoneyRON(Math.abs(difference))} vs v{proposal.version}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function Discussion({ requestId }: { requestId: string }) {
+  const { data: comments } = useMaintenanceComments(requestId);
+  const createComment = useCreateComment(requestId);
+  const [body, setBody] = useState("");
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!body.trim()) return;
     try {
-      await cancel.mutateAsync(reason);
-      toast.success("Request cancelled");
-      setOpen(false);
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Something went wrong.");
+      await createComment.mutateAsync({ body });
+      setBody("");
+    } catch {
+      toast.error("Could not post comment");
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm" variant="destructive" />}>Cancel</DialogTrigger>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Cancel this request</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleCancel} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label>Reason</Label>
-            <Textarea required rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </div>
-          <DialogFooter>
-            <Button type="submit" variant="destructive" disabled={cancel.isPending}>
-              {cancel.isPending ? "Cancelling…" : "Cancel request"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <section className={cn(card, "px-6 py-5")}>
+      <h2 className="mb-3 text-[17px] font-semibold">Comments</h2>
+      <ul className="mb-3 flex flex-col gap-2">
+        {comments?.map((c) => (
+          <li key={c.id} className="rounded-xl bg-background px-3.5 py-2.5 text-[13px]">
+            <p className="break-words whitespace-pre-line">{c.body}</p>
+            <p className="mt-1 text-[12px] text-muted-foreground">
+              {c.author ? `${c.author.firstName} ${c.author.lastName} · ` : ""}
+              {dateFormatter.format(new Date(c.createdAt))}
+              {c.visibleToTenant && " · visible to tenant"}
+            </p>
+          </li>
+        ))}
+        {comments?.length === 0 && <li className="text-[13px] text-muted-foreground">No comments yet.</li>}
+      </ul>
+      <form onSubmit={submit} className="flex flex-col gap-2">
+        <Textarea
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          aria-label="Add a comment"
+          placeholder="e.g. Cleaning scheduled for the 14th, paint job still remaining…"
+          rows={3}
+        />
+        <button
+          type="submit"
+          disabled={createComment.isPending || !body.trim()}
+          className="h-9 self-end rounded-[9px] bg-foreground px-3.5 text-[13px] font-semibold text-background disabled:opacity-50"
+        >
+          Send
+        </button>
+      </form>
+    </section>
   );
 }
