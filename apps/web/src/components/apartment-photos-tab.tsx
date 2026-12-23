@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { useDocuments, useUploadDocument, useDeleteDocument, downloadDocument } from "@/hooks/use-documents";
+import { useDocuments, useUploadDocument, useDeleteDocument } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import { useApartment, useUpdateApartment } from "@/hooks/use-apartments";
 import { useThumbnail } from "@/hooks/use-thumbnail";
 import { dateFormatter } from "@/lib/format";
@@ -90,6 +91,7 @@ export function ApartmentPhotosTab({ apartmentId, canEdit }: { apartmentId: stri
               id={p.id}
               fileName={p.fileName}
               createdAt={p.createdAt}
+              siblings={photos}
               canEdit={canEdit}
               isCover={apartment?.coverDocumentId === p.id}
               deleting={deleteDocument.isPending}
@@ -108,6 +110,7 @@ function PhotoCard({
   id,
   fileName,
   createdAt,
+  siblings,
   canEdit,
   isCover,
   deleting,
@@ -118,6 +121,7 @@ function PhotoCard({
   id: string;
   fileName: string;
   createdAt: string;
+  siblings: { id: string; fileName: string }[];
   canEdit: boolean;
   isCover: boolean;
   deleting: boolean;
@@ -129,7 +133,7 @@ function PhotoCard({
 
   return (
     <div ref={ref} className="group relative overflow-hidden rounded-[12px] border border-border bg-card shadow-sm">
-      <button onClick={() => downloadDocument(id, fileName)} className="block h-[130px] w-full bg-muted" title={fileName}>
+      <button onClick={() => openDocument(id, fileName, siblings)} className="block h-[130px] w-full bg-muted" title={fileName}>
         {url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt={fileName} className="h-full w-full object-cover" />

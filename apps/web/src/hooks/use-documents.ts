@@ -63,6 +63,29 @@ export interface UploadDocumentInput {
   periodMonth?: string;
 }
 
+/** Every document, not just the first page, for the documents tab. */
+export function useAllDocuments() {
+  return useQuery({
+    queryKey: ["documents", "all"],
+    queryFn: async () => {
+      const page = (n: number) => apiFetch<Paginated<DocumentItem>>(`/documents?pageSize=100&page=${n}`);
+      const first = await page(1);
+      const rest = await Promise.all(Array.from({ length: first.meta.totalPages - 1 }, (_, i) => page(i + 2)));
+      return { ...first, data: [first, ...rest].flatMap((p) => p.data) };
+    },
+  });
+}
+
+/** Re-file a document (manager only): another type, or another apartment. */
+export function useUpdateDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: { id: string; category?: string; apartmentId?: string }) =>
+      apiFetch(`/documents/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["documents"] }),
+  });
+}
+
 /** Runs the full three-step flow (Phase 3 §11): upload-url -> raw PUT -> complete. */
 export function useUploadDocument() {
   const queryClient = useQueryClient();
@@ -183,8 +206,11 @@ export async function downloadDocument(id: string, fileName: string) {
   const a = document.createElement("a");
   a.href = url;
   a.download = fileName;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  // Give the browser a moment to start the save before the data goes away.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** Like downloadDocument, but opens in a new tab for inline viewing instead of forcing a download. */

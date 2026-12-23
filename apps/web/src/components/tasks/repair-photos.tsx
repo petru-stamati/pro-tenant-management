@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ImagePlusIcon, Trash2Icon } from "lucide-react";
 import { downloadDocument, useDeleteDocument, useUploadDocument } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import { useDocumentBlobUrl } from "@/hooks/use-document-blob-url";
 import { useThumbnail } from "@/hooks/use-thumbnail";
 import type { MaintenanceRequestDetail } from "@/hooks/use-maintenance";
@@ -20,7 +21,7 @@ function Thumb({ photo, onOpen }: { photo: Photo; onOpen: () => void }) {
     <button
       ref={ref}
       type="button"
-      onClick={isImage ? onOpen : () => downloadDocument(photo.id, photo.fileName).catch(() => toast.error("Download failed"))}
+      onClick={isImage ? onOpen : () => openDocument(photo.id, photo.fileName)}
       title={photo.fileName}
       className="relative aspect-[4/3] overflow-hidden rounded-xl bg-muted focus-visible:ring-2 focus-visible:ring-primary"
     >

@@ -15,7 +15,8 @@ import { useApartments, type ApartmentSummary } from "@/hooks/use-apartments";
 import { useOwners } from "@/hooks/use-owners";
 import { apartmentKeys, recordKeys, useScoped } from "@/lib/scope-context";
 import { useCreateTenant, useUpdateTenant } from "@/hooks/use-tenants";
-import { useDocuments, useUploadDocument, downloadDocument } from "@/hooks/use-documents";
+import { useDocuments, useUploadDocument } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -280,7 +281,7 @@ function LeaseDocumentDialog({ lease, onClose }: { lease: LeaseWithApartment; on
   async function handleDownload(id: string, fileName: string) {
     setDownloading(true);
     try {
-      await downloadDocument(id, fileName);
+      openDocument(id, fileName);
     } catch {
       toast.error("Download failed");
     } finally {

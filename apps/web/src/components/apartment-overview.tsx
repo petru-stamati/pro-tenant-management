@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import { toast } from "sonner";
-import { useDocuments, downloadDocument } from "@/hooks/use-documents";
+import { useDocuments } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import { useThumbnail } from "@/hooks/use-thumbnail";
 import { useApartmentInvoices } from "@/hooks/use-apartment-invoices";
 import { useLeases } from "@/hooks/use-leases";
@@ -66,7 +67,7 @@ export function ApartmentOverview({ apartment, onOpenPhotos }: { apartment: Apar
   async function handleContract() {
     if (!contract) return;
     try {
-      await downloadDocument(contract.id, contract.fileName);
+      openDocument(contract.id, contract.fileName);
     } catch {
       toast.error("Could not open the contract");
     }

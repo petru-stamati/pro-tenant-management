@@ -14,7 +14,8 @@ import { useCreatePaymentConfirmation, type PaymentMethod } from "@/hooks/use-pa
 import { useApartments, useApartment } from "@/hooks/use-apartments";
 import { useOwners } from "@/hooks/use-owners";
 import { apartmentKeys, recordKeys, useScoped } from "@/lib/scope-context";
-import { useDocuments, useUploadDocument, useDeleteDocument, downloadDocument } from "@/hooks/use-documents";
+import { useDocuments, useUploadDocument, useDeleteDocument } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import { UploadInvoicesDialog, ReviewInvoicesDialog } from "@/components/invoice-upload-review";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -572,7 +573,7 @@ export function InvoiceDetailDialog({
   async function handleView(id: string, fileName: string) {
     setDownloading(true);
     try {
-      await downloadDocument(id, fileName);
+      openDocument(id, fileName);
     } catch {
       toast.error("Download failed");
     } finally {

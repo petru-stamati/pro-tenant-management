@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { useDocuments, useUploadDocument, downloadDocument, type DocumentItem } from "@/hooks/use-documents";
+import { useDocuments, useUploadDocument, type DocumentItem } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import type { UtilityRecord } from "@/hooks/use-utility-records";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -74,7 +75,7 @@ function PhotoCard({ doc }: { doc: DocumentItem }) {
   async function handleDownload() {
     setDownloading(true);
     try {
-      await downloadDocument(doc.id, doc.fileName);
+      openDocument(doc.id, doc.fileName);
     } catch {
       toast.error("Download failed");
     } finally {

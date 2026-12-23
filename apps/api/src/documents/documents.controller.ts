@@ -17,6 +17,7 @@ import { DocumentsService } from './documents.service';
 import { CreateUploadUrlDto } from './dto/create-upload-url.dto';
 import { ListDocumentsDto } from './dto/list-documents.dto';
 import { AssignInvoiceDto } from './dto/assign-invoice.dto';
+import { UpdateDocumentDto } from './dto/update-document.dto';
 import { RequirePermission } from '../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
@@ -92,6 +93,12 @@ export class DocumentsController {
   @RequirePermission('documents:write')
   newVersion(@Param('id') id: string, @Body() dto: CreateUploadUrlDto, @CurrentUser() user: AuthenticatedUser) {
     return this.documents.newVersion(id, dto, user);
+  }
+
+  @Patch(':id')
+  @RequirePermission('documents:write')
+  update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateDocumentDto) {
+    return this.documents.update(user, id, dto);
   }
 
   @Delete(':id')

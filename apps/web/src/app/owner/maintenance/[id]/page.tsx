@@ -9,7 +9,7 @@ import {
   useDecideProposal,
   useCreateComment,
 } from "@/hooks/use-maintenance";
-import { downloadDocument } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import { useThumbnail } from "@/hooks/use-thumbnail";
 import { useLatestExchangeRate } from "@/hooks/use-exchange-rate";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,7 @@ function PhotoThumb({ documentId, fileName }: { documentId: string; fileName: st
     <button
       ref={ref}
       type="button"
-      onClick={() => downloadDocument(documentId, fileName)}
+      onClick={() => openDocument(documentId, fileName)}
       className="relative aspect-square overflow-hidden rounded-[10px] border border-border bg-muted"
       title={fileName}
     >

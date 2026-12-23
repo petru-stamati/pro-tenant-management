@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { useDocuments, useUploadDocument, useAssignInvoice, viewDocument, type DocumentItem } from "@/hooks/use-documents";
+import { useDocuments, useUploadDocument, useAssignInvoice, type DocumentItem } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import { useApartments } from "@/hooks/use-apartments";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,7 +95,7 @@ export function ReviewInvoicesDialog({ onClose }: { onClose: () => void }) {
   async function handlePreview(doc: DocumentItem) {
     setOpening(doc.id);
     try {
-      await viewDocument(doc.id);
+      openDocument(doc.id, doc.fileName);
     } catch {
       toast.error("Could not open document");
     } finally {

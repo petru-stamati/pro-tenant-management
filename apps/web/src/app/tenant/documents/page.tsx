@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { useDocuments, downloadDocument, type DocumentItem } from "@/hooks/use-documents";
+import { useDocuments, type DocumentItem } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import { dateFormatter } from "@/lib/format";
 
 function formatSize(bytes: number) {
@@ -44,7 +45,7 @@ function DocumentCard({ doc }: { doc: DocumentItem }) {
   async function handleDownload() {
     setDownloading(true);
     try {
-      await downloadDocument(doc.id, doc.fileName);
+      openDocument(doc.id, doc.fileName);
     } catch {
       toast.error("Download failed");
     } finally {

@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { FileTextIcon } from "lucide-react";
 import { useTask, useUpdateTask, useCreateTaskComment, type AssignedToRole, type TaskStatus } from "@/hooks/use-tasks";
 import { useCreateComment, useDecideProposal, type MaintenanceRequestSummary } from "@/hooks/use-maintenance";
-import { useDocuments, downloadDocument } from "@/hooks/use-documents";
+import { useDocuments } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import { TaskTypeIcon } from "@/components/tasks/task-type-icon";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api-client";
@@ -383,7 +384,7 @@ function TaskDecision({ item, onOpen }: { item: WorkItem; onOpen: () => void }) 
         attachment && (
           <button
             type="button"
-            onClick={() => downloadDocument(attachment.id, attachment.fileName).catch(() => toast.error("Download failed"))}
+            onClick={() => openDocument(attachment.id, attachment.fileName)}
             className="flex max-w-[220px] items-center gap-1.5 text-[13.5px] font-medium text-accent-foreground"
           >
             <FileTextIcon className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />

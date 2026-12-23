@@ -10,6 +10,7 @@ import { paginate, skipTake } from '../common/pagination';
 import { CreateUploadUrlDto } from './dto/create-upload-url.dto';
 import { ListDocumentsDto } from './dto/list-documents.dto';
 import { AssignInvoiceDto } from './dto/assign-invoice.dto';
+import { UpdateDocumentDto } from './dto/update-document.dto';
 import { makeThumbnail, thumbnailKey } from './thumbnail';
 
 @Injectable()
@@ -250,6 +251,40 @@ export class DocumentsService {
       },
     });
     return { documentId: document.id, uploadUrl: `/documents/${document.id}/raw-upload`, s3Key };
+  }
+
+  /**
+   * The manager re-filing a document: a different type, or a different
+   * apartment. A file attached to something specific (a lease, an invoice, a
+   * repair …) stays with that apartment, otherwise the two would disagree.
+   */
+  async update(user: AuthenticatedUser, id: string, dto: UpdateDocumentDto) {
+    if (user.roleKey !== 'ADMIN') throw new ForbiddenException('Only the property manager can re-file documents');
+    const document = await this.assertExistsScoped(user, id);
+
+    const data: { category?: UpdateDocumentDto['category']; apartmentId?: string; ownerId?: string } = {};
+    if (dto.category) data.category = dto.category;
+    if (dto.apartmentId && dto.apartmentId !== document.apartmentId) {
+      const linked = [
+        document.leaseId,
+        document.apartmentInvoiceId,
+        document.utilityRecordId,
+        document.paymentConfirmationId,
+        document.maintenanceRequestId,
+        document.taskId,
+      ].some(Boolean);
+      if (linked) {
+        throw new BadRequestException(
+          'This file is attached to a lease, invoice, payment, task or repair, so it stays with that apartment',
+        );
+      }
+      const apartment = await this.prisma.client.apartment.findFirst({ where: { id: dto.apartmentId } });
+      if (!apartment) throw new BadRequestException('Apartment not found');
+      data.apartmentId = apartment.id;
+      data.ownerId = apartment.ownerId;
+    }
+
+    return this.prisma.client.document.update({ where: { id }, data });
   }
 
   async remove(user: AuthenticatedUser, id: string) {

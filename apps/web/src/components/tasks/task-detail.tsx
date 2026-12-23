@@ -14,7 +14,8 @@ import {
 } from "@/hooks/use-tasks";
 import { useRenewLease } from "@/hooks/use-leases";
 import { useOwners } from "@/hooks/use-owners";
-import { useDocuments, useUploadDocument, useDeleteDocument, downloadDocument } from "@/hooks/use-documents";
+import { useDocuments, useUploadDocument, useDeleteDocument } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import { useSendReminder } from "@/hooks/use-send-reminder";
 import { useAuth } from "@/lib/auth-context";
 import { TASK_STATUS_LABEL } from "@/hooks/use-open-items";
@@ -340,7 +341,7 @@ function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { ta
               <FileTextIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <button
                 type="button"
-                onClick={() => downloadDocument(d.id, d.fileName).catch(() => toast.error("Download failed"))}
+                onClick={() => openDocument(d.id, d.fileName, files)}
                 className="min-w-0 flex-1 truncate text-left text-[13px] font-medium hover:underline"
               >
                 {d.fileName}

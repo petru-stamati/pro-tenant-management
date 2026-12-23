@@ -4,10 +4,20 @@ import * as React from "react"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 
 import { cn } from "@/lib/utils"
+import { isDocumentViewerOpen } from "@/lib/document-viewer"
 
 /** A panel that slides in from the right, leaving the page behind it visible. */
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+function Sheet({ onOpenChange, ...props }: SheetPrimitive.Root.Props) {
+  return (
+    <SheetPrimitive.Root
+      data-slot="sheet"
+      onOpenChange={(open, details) => {
+        if (!open && isDocumentViewerOpen()) return details.cancel()
+        onOpenChange?.(open, details)
+      }}
+      {...props}
+    />
+  )
 }
 
 function SheetContent({ className, children, ...props }: SheetPrimitive.Popup.Props) {

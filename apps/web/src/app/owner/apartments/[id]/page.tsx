@@ -5,7 +5,8 @@ import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { useApartment, useTenantHistory } from "@/hooks/use-apartments";
 import { useLeases } from "@/hooks/use-leases";
-import { useDocuments, downloadDocument } from "@/hooks/use-documents";
+import { useDocuments } from "@/hooks/use-documents";
+import { openDocument } from "@/lib/document-viewer";
 import { useApartmentInvoices } from "@/hooks/use-apartment-invoices";
 import { computePaymentStats, paymentReliabilitySummary } from "@/lib/payment-stats";
 import { ApartmentFinancialsTab } from "@/components/apartment-financials-tab";
@@ -115,7 +116,7 @@ function CurrentLeaseTab({ apartmentId, currentLeaseId }: { apartmentId: string;
     if (!contract) return;
     setDownloading(true);
     try {
-      await downloadDocument(contract.id, contract.fileName);
+      openDocument(contract.id, contract.fileName);
     } catch {
       toast.error("Could not open the contract");
     } finally {
