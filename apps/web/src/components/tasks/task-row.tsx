@@ -115,7 +115,14 @@ export function TaskRow({
   );
 
   return (
-    <div onClick={onOpen} className="cursor-pointer border-t border-divider hover:bg-surface-2">
+    <div
+      tabIndex={-1}
+      onClick={(e) => {
+        e.currentTarget.focus();
+        onOpen();
+      }}
+      className="cursor-pointer border-t border-divider outline-none hover:bg-surface-2 focus-visible:bg-surface-2"
+    >
       {/* Narrow: a card. */}
       <div className="flex gap-3 px-4 py-3.5 @min-[760px]:hidden">
         <UrgentSlash urgent={item.urgent && open} />

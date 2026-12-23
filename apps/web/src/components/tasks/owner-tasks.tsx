@@ -12,7 +12,7 @@ import { DecisionCard } from "@/components/tasks/decision-card";
 import { NewTaskDialog } from "@/components/tasks/new-task-dialog";
 import { TASK_TYPE } from "@/components/tasks/task-type-icon";
 import { SkeletonRows } from "@/components/tasks/task-row";
-import { TaskDetailDialog } from "@/components/tasks-board";
+import { TaskPanel } from "@/components/tasks/task-panel";
 import { cn } from "@/lib/utils";
 
 type Segment = "decide" | "progress" | "done";
@@ -94,7 +94,6 @@ export function OwnerTasks() {
     else setTask(item.id);
   }
 
-  const openTask = openTaskId ? items.find((i) => i.kind === "task" && i.id === openTaskId)?.task : undefined;
 
   const readOnlyRow = (item: WorkItem) => {
     const Icon = TASK_TYPE[item.type].icon;
@@ -267,7 +266,7 @@ export function OwnerTasks() {
         </>
       )}
 
-      {openTask && <TaskDetailDialog key={openTask.id} task={openTask} onClose={() => setTask(null)} />}
+      <TaskPanel selection={openTaskId ? { kind: "task", id: openTaskId } : null} role="OWNER" onClose={() => setTask(null)} />
     </div>
   );
 }

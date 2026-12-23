@@ -30,7 +30,7 @@ export function NeedsAttentionPanel({ role }: { role: "PM" | "OWNER" }) {
           {preview.map((item) => (
             <Link
               key={`${item.kind}-${item.id}`}
-              href={item.href}
+              href={item.kind === "task" ? `${item.href}?task=${item.id}` : item.href}
               className="-mx-1 flex items-center justify-between gap-3 rounded-md px-1 py-2.5 text-[13px] hover:bg-accent/30"
             >
               <div className="flex min-w-0 items-center gap-2">

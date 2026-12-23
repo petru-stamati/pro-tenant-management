@@ -66,7 +66,7 @@ export interface MaintenanceRequestDetail extends MaintenanceRequestSummary {
   cancelReason: string | null;
   proposals?: MaintenanceProposal[];
   statusEvents?: MaintenanceStatusEvent[];
-  documents?: { id: string; category: string; fileName: string; createdAt: string }[];
+  documents?: { id: string; category: string; fileName: string; mimeType: string; createdAt: string }[];
 }
 
 export interface MaintenanceComment {

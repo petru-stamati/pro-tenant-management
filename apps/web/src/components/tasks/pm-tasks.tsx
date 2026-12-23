@@ -24,7 +24,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { NewTaskDialog } from "@/components/tasks/new-task-dialog";
 import { ROW_GRID, SkeletonRows, TaskRow } from "@/components/tasks/task-row";
 import { TASK_TYPE } from "@/components/tasks/task-type-icon";
-import { TaskDetailDialog } from "@/components/tasks-board";
+import { TaskPanel, type PanelSelection } from "@/components/tasks/task-panel";
 import { ReviewInvoicesDialog } from "@/components/invoice-upload-review";
 import { cn } from "@/lib/utils";
 
@@ -55,7 +55,13 @@ export function PmTasks() {
 
   const viewParam = searchParams.get("view");
   const view: View | null = viewParam === "mine" || viewParam === "others" || viewParam === "done" ? viewParam : null;
-  const openTaskId = searchParams.get("task");
+  const taskParam = searchParams.get("task");
+  const repairParam = searchParams.get("repair");
+  const selection: PanelSelection | null = taskParam
+    ? { kind: "task", id: taskParam }
+    : repairParam
+      ? { kind: "repair", id: repairParam }
+      : null;
 
   const [query, setQuery] = useState("");
   const [type, setType] = useState<WorkType | "all">("all");
@@ -144,22 +150,31 @@ export function PmTasks() {
     });
   }
 
+  const panelParam = (item: WorkItem) => (item.kind === "maintenance" ? "repair" : "task");
+
   function openItem(item: WorkItem) {
     if (item.kind === "invoices") setAssigning(true);
-    else if (item.kind === "maintenance") router.push(`/pm/maintenance/${item.id}`);
-    else setParam("task", item.id, "push");
+    else setParam(panelParam(item), item.id, "push");
+  }
+
+  function closePanel() {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("task");
+    params.delete("repair");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
   function runAction(item: WorkItem) {
     if (item.action?.kind === "remind") remind(item);
+    else if (item.action?.kind === "page") router.push(`/pm/maintenance/${item.id}`);
     else openItem(item);
   }
 
   const hrefFor = (item: WorkItem) => {
-    if (item.kind === "maintenance") return `/pm/maintenance/${item.id}`;
     if (item.kind === "invoices") return undefined;
     const params = new URLSearchParams(searchParams.toString());
-    params.set("task", item.id);
+    params.set(panelParam(item), item.id);
     return `${pathname}?${params}`;
   };
 
@@ -206,7 +221,6 @@ export function PmTasks() {
     />
   );
 
-  const openTask = openTaskId ? items.find((i) => i.kind === "task" && i.id === openTaskId)?.task : undefined;
   const nothingForMe = !isLoading && (view === null || view === "mine") && mine.length === 0;
   const scopedOwner = scope?.ownerId ? ownerName(scope.ownerId) : "All owners";
 
@@ -479,7 +493,7 @@ export function PmTasks() {
         </div>
       )}
 
-      {openTask && <TaskDetailDialog key={openTask.id} task={openTask} onClose={() => setParam("task", null)} />}
+      <TaskPanel selection={selection} role="PM" onClose={closePanel} />
       {assigning && <ReviewInvoicesDialog onClose={() => setAssigning(false)} />}
     </div>
   );
