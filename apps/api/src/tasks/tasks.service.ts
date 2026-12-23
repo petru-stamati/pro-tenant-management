@@ -40,6 +40,9 @@ export class TasksService {
           apartment: true,
           tenant: true,
           createdBy: { select: SAFE_USER_SELECT },
+          // The list rows show the lease end date and whether anything has been attached yet.
+          lease: true,
+          _count: { select: { documents: true } },
           // Apartment-scoped queries feed the apartment's Activity timeline,
           // which needs the comment trail without an extra per-task fetch —
           // cheap here since it's always filtered to one apartment.
@@ -192,6 +195,27 @@ export class TasksService {
       );
     }
     return task;
+  }
+
+  /** A nudge to whoever currently holds the task. In-app notification only — nothing about the task changes. */
+  async remind(user: AuthenticatedUser, id: string) {
+    const task = await this.assertExistsScoped(user, id);
+    if (task.status === 'COMPLETED' || task.status === 'CANCELLED') {
+      throw new BadRequestException('This task is already closed');
+    }
+    if (task.assignedToRole === user.roleKey) {
+      throw new BadRequestException('This task is waiting on you');
+    }
+    const notified = await this.notifications.notifyRole(
+      task.ownerId,
+      task.assignedToRole,
+      'TASK_ASSIGNED',
+      `Reminder: ${task.title}`,
+      'This task is still waiting on you.',
+      'Task',
+      task.id,
+    );
+    return { id: task.id, notified };
   }
 
   /**

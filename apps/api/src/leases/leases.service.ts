@@ -145,6 +145,12 @@ export class LeasesService {
         where: { id: lease.apartmentId },
         data: { currentLeaseId: renewed.id, status: 'OCCUPIED' },
       });
+      // Anything attached to the renewal task (the signed addendum) belongs on
+      // the new lease too. Only fills in an empty leaseId — nothing is moved.
+      await tx.document.updateMany({
+        where: { leaseId: null, task: { leaseId: lease.id } },
+        data: { leaseId: renewed.id },
+      });
       // Auto-close whatever "Lease renewal" task (TasksService.syncLeaseRenewalTasks)
       // was tracking this lease's expiry — the Leases and Tasks tabs must never disagree.
       await tx.task.updateMany({

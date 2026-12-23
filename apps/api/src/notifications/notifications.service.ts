@@ -68,7 +68,8 @@ export class NotificationsService {
    * every PM staff login, OWNER means the one login for that owner company
    * (see Task.assignedToRole doc comment: same "whose turn" concept, not a
    * specific person). Silently notifies nobody if that owner has no linked
-   * User yet, rather than failing the caller's action over it.
+   * User yet, rather than failing the caller's action over it. Returns how many
+   * logins were notified, so a manual "Send reminder" can say when nobody was.
    */
   async notifyRole(
     ownerId: string,
@@ -84,5 +85,6 @@ export class NotificationsService {
         ? await this.prisma.client.user.findMany({ where: { role: { key: 'ADMIN' } } })
         : await this.prisma.client.user.findMany({ where: { ownerId } });
     await Promise.all(users.map((u) => this.create(u.id, type, title, body, entityType, entityId)));
+    return users.length;
   }
 }

@@ -108,7 +108,12 @@ export class MaintenanceService {
     const request = await this.prisma.forOwnerScope(allowedOwnerIds).maintenanceRequest.findFirst({
       where: { id },
       include: {
-        apartment: true,
+        // Never a bare `true` on a User relation — that serializes passwordHash.
+        apartment: {
+          include: { currentLease: { select: { tenant: { select: { firstName: true, lastName: true } } } } },
+        },
+        owner: { select: { companyName: true, contactName: true } },
+        reportedBy: { select: { firstName: true, lastName: true, role: { select: { key: true } } } },
         proposals: { include: { lineItems: true }, orderBy: { version: 'asc' } },
         statusEvents: { orderBy: { createdAt: 'asc' } },
         documents: true,
@@ -265,7 +270,8 @@ export class MaintenanceService {
 
   async createProposal(requestId: string, dto: CreateProposalDto, createdBy: AuthenticatedUser) {
     const request = await this.assertExists(requestId);
-    if (request.status !== 'TRIAGED' && request.status !== 'PROPOSAL_CREATED') {
+    // A quote still waiting on the Owner can be replaced by a new version.
+    if (!['TRIAGED', 'PROPOSAL_CREATED', 'PENDING_OWNER_APPROVAL'].includes(request.status)) {
       throw new BadRequestException('A request must be TRIAGED before a proposal can be attached');
     }
 
@@ -383,6 +389,85 @@ export class MaintenanceService {
       requestId,
     );
     return updated;
+  }
+
+  /**
+   * The Owner said yes outside the app (phone, in person) and the PM records it
+   * for them. ADMIN only, written to the audit log and the status history as
+   * recorded on the Owner's behalf, and the Owner is notified.
+   */
+  async recordOwnerApproval(requestId: string, proposalId: string, recordedBy: AuthenticatedUser, note?: string) {
+    if (recordedBy.roleKey !== 'ADMIN') {
+      throw new ForbiddenException('Only the property manager can record an approval');
+    }
+    const request = await this.assertExists(requestId);
+    if (request.status !== 'PENDING_OWNER_APPROVAL') {
+      throw new BadRequestException('This request is not awaiting an approval decision');
+    }
+    const proposal = await this.prisma.client.maintenanceProposal.findFirst({
+      where: { id: proposalId, maintenanceRequestId: requestId },
+    });
+    if (!proposal || proposal.status !== 'PENDING') {
+      throw new BadRequestException('Proposal not found or no longer pending');
+    }
+
+    const trimmed = note?.trim();
+    const eventNote = `Approval recorded on the owner's behalf${trimmed ? `: ${trimmed}` : ''}`;
+
+    const updated = await this.prisma.client.$transaction(async (tx) => {
+      await tx.maintenanceProposal.update({
+        where: { id: proposalId },
+        data: { status: 'APPROVED', decidedById: recordedBy.id, decidedAt: new Date() },
+      });
+      const updated = await tx.maintenanceRequest.update({ where: { id: requestId }, data: { status: 'IN_PROGRESS' } });
+      await tx.maintenanceStatusEvent.create({
+        data: {
+          maintenanceRequestId: requestId,
+          fromStatus: 'PENDING_OWNER_APPROVAL',
+          toStatus: 'IN_PROGRESS',
+          note: eventNote,
+          changedById: recordedBy.id,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: recordedBy.id,
+          action: 'APPROVE',
+          entityType: 'MaintenanceProposal',
+          entityId: proposalId,
+          after: { onBehalfOfOwner: true, ownerId: request.ownerId, note: trimmed ?? null },
+        },
+      });
+      return updated;
+    });
+    await this.notifications.notifyRole(
+      request.ownerId,
+      'OWNER',
+      'PROPOSAL_DECIDED',
+      `Your approval was recorded — ${updated.title}`,
+      'Your property manager recorded your approval of this quote.',
+      'MaintenanceRequest',
+      requestId,
+    );
+    return updated;
+  }
+
+  /** A nudge to the Owner about a quote they have not answered. In-app notification only. */
+  async remind(requestId: string) {
+    const request = await this.assertExists(requestId);
+    if (request.status !== 'PENDING_OWNER_APPROVAL') {
+      throw new BadRequestException('This request is not waiting on the owner');
+    }
+    const notified = await this.notifications.notifyRole(
+      request.ownerId,
+      'OWNER',
+      'PROPOSAL_PENDING_APPROVAL',
+      `Reminder: quote to approve — ${request.title}`,
+      'This quote is still waiting for your decision.',
+      'MaintenanceRequest',
+      requestId,
+    );
+    return { id: requestId, notified };
   }
 
   async listComments(user: AuthenticatedUser, requestId: string) {

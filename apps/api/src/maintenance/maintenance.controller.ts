@@ -7,6 +7,7 @@ import { ChangeStatusDto } from './dto/change-status.dto';
 import { CancelRequestDto } from './dto/cancel-request.dto';
 import { CreateProposalDto } from './dto/create-proposal.dto';
 import { ProposalDecisionDto } from './dto/proposal-decision.dto';
+import { RecordApprovalDto } from './dto/record-approval.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { RequirePermission } from '../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -67,6 +68,23 @@ export class MaintenanceController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.maintenance.decideProposal(id, proposalId, dto.decision, user, dto.comment);
+  }
+
+  @Post(':id/proposals/:proposalId/record-approval')
+  @RequirePermission('maintenance:manage')
+  recordApproval(
+    @Param('id') id: string,
+    @Param('proposalId') proposalId: string,
+    @Body() dto: RecordApprovalDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.maintenance.recordOwnerApproval(id, proposalId, user, dto.note);
+  }
+
+  @Post(':id/remind')
+  @RequirePermission('maintenance:manage')
+  remind(@Param('id') id: string) {
+    return this.maintenance.remind(id);
   }
 
   @Get(':id/comments')

@@ -37,6 +37,12 @@ export class TasksController {
     return this.tasks.update(user, id, dto);
   }
 
+  @Post(':id/remind')
+  @RequirePermission('tasks:write')
+  remind(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.tasks.remind(user, id);
+  }
+
   @Post(':id/comments')
   @RequirePermission('tasks:write')
   createComment(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: CreateTaskCommentDto) {

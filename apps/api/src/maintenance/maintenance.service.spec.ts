@@ -21,6 +21,7 @@ function makePrisma(overrides: Record<string, unknown> = {}) {
       update: jest.fn(),
     },
     roomItem: { update: jest.fn(async (args) => ({ id: args.where.id, ...args.data })) },
+    auditLog: { create: jest.fn() },
   };
   const prisma = {
     client: {
@@ -456,5 +457,58 @@ describe('MaintenanceService.createProposal — line item mode', () => {
     expect(prisma.tx.maintenanceProposal.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ costEUR: 300 }) }),
     );
+  });
+});
+
+describe('MaintenanceService.recordOwnerApproval', () => {
+  function setup(status = 'PENDING_OWNER_APPROVAL') {
+    const prisma = makePrisma();
+    prisma.client.maintenanceRequest.findFirst.mockResolvedValue({ id: 'req-1', status, ownerId: 'owner-1' });
+    prisma.client.maintenanceProposal.findFirst.mockResolvedValue({ id: 'prop-1', status: 'PENDING' });
+    const notifications = makeNotifications();
+    const service = new MaintenanceService(prisma as never, makePermissions() as never, notifications as never);
+    return { prisma, notifications, service };
+  }
+
+  it('approves, logs that it was recorded on the owner behalf, and notifies the owner', async () => {
+    const { prisma, notifications, service } = setup();
+
+    const result = await service.recordOwnerApproval('req-1', 'prop-1', makeUser({}), 'phone call');
+
+    expect(result).toMatchObject({ status: 'IN_PROGRESS' });
+    expect(prisma.tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        actorId: 'pm-1',
+        action: 'APPROVE',
+        entityId: 'prop-1',
+        after: { onBehalfOfOwner: true, ownerId: 'owner-1', note: 'phone call' },
+      }),
+    });
+    expect(notifications.notifyRole).toHaveBeenCalledWith('owner-1', 'OWNER', 'PROPOSAL_DECIDED', expect.any(String), expect.any(String), 'MaintenanceRequest', 'req-1');
+  });
+
+  it('is refused for anyone but the property manager', async () => {
+    const { prisma, service } = setup();
+
+    await expect(service.recordOwnerApproval('req-1', 'prop-1', makeUser({ roleKey: 'OWNER' }))).rejects.toThrow(ForbiddenException);
+    expect(prisma.tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('is refused when the request is not awaiting approval', async () => {
+    const { service } = setup('TRIAGED');
+
+    await expect(service.recordOwnerApproval('req-1', 'prop-1', makeUser({}))).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('MaintenanceService.remind', () => {
+  it('only nudges the owner while a quote is waiting on them', async () => {
+    const prisma = makePrisma();
+    prisma.client.maintenanceRequest.findFirst.mockResolvedValue({ id: 'req-1', status: 'IN_PROGRESS', ownerId: 'owner-1', title: 't' });
+    const notifications = makeNotifications();
+    const service = new MaintenanceService(prisma as never, makePermissions() as never, notifications as never);
+
+    await expect(service.remind('req-1')).rejects.toThrow(BadRequestException);
+    expect(notifications.notifyRole).not.toHaveBeenCalled();
   });
 });

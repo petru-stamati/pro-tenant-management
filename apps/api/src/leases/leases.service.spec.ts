@@ -8,6 +8,7 @@ function makeUser(overrides: Partial<AuthenticatedUser> = {}): AuthenticatedUser
 
 function makePrisma() {
   const tx = {
+    document: { updateMany: jest.fn(async () => ({ count: 0 })) },
     lease: {
       create: jest.fn(async (args) => ({ id: 'lease-new', ...args.data })),
       update: jest.fn(async (args) => ({ id: args.where.id, ...args.data })),
