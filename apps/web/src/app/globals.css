@@ -187,6 +187,25 @@
   }
 }
 
+/* Phone layout (under Tailwind's md). */
+:root {
+  --tabbar-h: calc(70px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 767px) {
+  /* Anything smaller than 16px makes iOS zoom the page when a field is focused. */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  [data-slot="select-trigger"] {
+    min-height: 44px;
+  }
+}
+
 @layer utilities {
   .font-mono-tabular {
     font-variant-numeric: tabular-nums;

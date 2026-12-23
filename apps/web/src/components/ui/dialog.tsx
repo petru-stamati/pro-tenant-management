@@ -2,23 +2,31 @@
 
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
+import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { isDocumentViewerOpen } from "@/lib/document-viewer"
+import { useIsMobile } from "@/hooks/use-is-mobile"
+import { BottomSheet } from "@/components/ui/bottom-sheet"
+
+/** True inside a dialog that is being shown as a phone bottom sheet. */
+const AsSheet = React.createContext(false)
 
 function Dialog({ onOpenChange, ...props }: DialogPrimitive.Root.Props) {
+  const mobile = useIsMobile()
+  // Closing the file viewer on top must not also close what is underneath.
+  const change: DialogPrimitive.Root.Props["onOpenChange"] = (open, details) => {
+    if (!open && isDocumentViewerOpen()) return details.cancel()
+    onOpenChange?.(open, details)
+  }
+  // A drawer is a dialog that can be swiped away; it shares the dialog's parts.
+  const Root = (mobile ? DrawerPrimitive.Root : DialogPrimitive.Root) as typeof DialogPrimitive.Root
   return (
-    <DialogPrimitive.Root
-      data-slot="dialog"
-      // Closing the file viewer on top must not also close what is underneath.
-      onOpenChange={(open, details) => {
-        if (!open && isDocumentViewerOpen()) return details.cancel()
-        onOpenChange?.(open, details)
-      }}
-      {...props}
-    />
+    <AsSheet.Provider value={mobile}>
+      <Root data-slot="dialog" onOpenChange={change} {...props} />
+    </AsSheet.Provider>
   )
 }
 
@@ -58,6 +66,14 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
 }) {
+  const sheet = React.useContext(AsSheet)
+  if (sheet) {
+    return (
+      <BottomSheet className={className} showCloseButton={showCloseButton} {...(props as React.ComponentProps<typeof BottomSheet>)}>
+        {children}
+      </BottomSheet>
+    )
+  }
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -114,6 +130,8 @@ function DialogFooter({
       data-slot="dialog-footer"
       className={cn(
         "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        // On a phone the main button stays in view while the sheet scrolls.
+        "max-md:sticky max-md:-bottom-4 max-md:z-10 max-md:rounded-none max-md:bg-surface-2 max-md:pb-[calc(1rem+env(safe-area-inset-bottom))]",
         className
       )}
       {...props}

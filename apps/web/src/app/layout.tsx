@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -25,6 +25,9 @@ export const metadata: Metadata = {
   title: "PRO Tenant Management",
   description: "Property management for owners, tenants, and the team that runs it all.",
 };
+
+// "cover" lets the phone layout pad itself around the notch and home indicator.
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({
   children,

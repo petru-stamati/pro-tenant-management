@@ -19,12 +19,14 @@ import {
   ChevronsUpDownIcon,
   SearchIcon,
   LogOutIcon,
-  MenuIcon,
-  XIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { apartmentKeys, useScope, useScoped, ScopeProvider } from "@/lib/scope-context";
+import { apartmentKeys, useScoped, ScopeProvider } from "@/lib/scope-context";
+import { useScopeSwitcher } from "@/hooks/use-scope-switcher";
+import { MobileChromeContext } from "@/components/mobile/chrome-context";
+import { MobileTopBar } from "@/components/mobile/top-bar";
+import { MobileTabBar } from "@/components/mobile/tab-bar";
 import { useLatestExchangeRate } from "@/hooks/use-exchange-rate";
 import { useOpenItems } from "@/hooks/use-open-items";
 import { useApartments } from "@/hooks/use-apartments";
@@ -63,10 +65,10 @@ function ExchangeRateWidget() {
   );
 }
 
-function Logo({ compact }: { compact?: boolean }) {
+function Logo({ compact, href }: { compact?: boolean; href: string }) {
   const size = compact ? 24 : 34;
   return (
-    <div className="flex items-center gap-2.5 px-1">
+    <Link href={href} aria-label="Go to dashboard" className="flex items-center gap-2.5 rounded-lg px-1">
       <div
         className="relative shrink-0 overflow-hidden rounded-[9px] bg-primary"
         style={{ width: size, height: size }}
@@ -78,55 +80,37 @@ function Logo({ compact }: { compact?: boolean }) {
         <div className="font-heading text-[15px] font-bold text-white">PRO Tenant</div>
         <div className="text-[9.5px] font-medium tracking-[1.8px] text-primary">MANAGEMENT</div>
       </div>
-    </div>
+    </Link>
   );
 }
 
 /** The sidebar's "All owners / All my apartments / current lease" selector — filters PM/Owner pages by scope. */
 function ContextSwitcher({ role }: { role: Role }) {
-  const scope = useScope();
-  const [open, setOpen] = useState(false);
-  const { data: owners } = useOwners(undefined, { enabled: role === "pm" });
-  const { data: apartments } = useApartments();
-  const scopedApartments = useScoped(apartments, apartmentKeys);
+  if (role === "tenant") return <TenantHomeCard />;
+  return <ScopeSwitcher role={role} />;
+}
 
-  if (role === "tenant") {
-    const apt = apartments?.data[0];
-    return (
-      <div className="mb-2 flex items-center gap-2.5 rounded-xl bg-[#151916] px-3 py-2.5 shadow-[inset_0_0_0_1px_#232824]">
-        <div className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-[#1f2420]">
-          <HomeIcon className="h-[15px] w-[15px] text-[#4ade80]" />
-        </div>
-        <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-[13px] font-semibold text-white">{apt?.name ?? "My apartment"}</div>
-          <div className="font-mono text-[11px] text-[#7a8076]">
-            {apt?.currentLease ? `Lease to ${new Date(apt.currentLease.endDate).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : "—"}
-          </div>
+function TenantHomeCard() {
+  const { data: apartments } = useApartments();
+  const apt = apartments?.data[0];
+  return (
+    <div className="mb-2 flex items-center gap-2.5 rounded-xl bg-[#151916] px-3 py-2.5 shadow-[inset_0_0_0_1px_#232824]">
+      <div className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-[#1f2420]">
+        <HomeIcon className="h-[15px] w-[15px] text-[#4ade80]" />
+      </div>
+      <div className="min-w-0 flex-1 leading-tight">
+        <div className="truncate text-[13px] font-semibold text-white">{apt?.name ?? "My apartment"}</div>
+        <div className="font-mono text-[11px] text-[#7a8076]">
+          {apt?.currentLease ? `Lease to ${new Date(apt.currentLease.endDate).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : "—"}
         </div>
       </div>
-    );
-  }
+    </div>
+  );
+}
 
-  if (!scope) return null;
-
-  const title =
-    role === "pm"
-      ? scope.ownerId
-        ? (owners?.data.find((o) => o.id === scope.ownerId)?.companyName ?? "All owners")
-        : "All owners"
-      : scope.apartmentId
-        ? (apartments?.data.find((a) => a.id === scope.apartmentId)?.name ?? "All my apartments")
-        : "All my apartments";
-
-  const subtitle =
-    role === "pm"
-      ? `${scopedApartments?.data.length ?? "…"} units · ${owners?.meta.total ?? "…"} owners`
-      : `${apartments?.meta.total ?? "…"} units`;
-
-  const options =
-    role === "pm"
-      ? [{ id: null, label: "All owners" }, ...(owners?.data.map((o) => ({ id: o.id, label: o.companyName })) ?? [])]
-      : [{ id: null, label: "All my apartments" }, ...(apartments?.data.map((a) => ({ id: a.id, label: a.name })) ?? [])];
+function ScopeSwitcher({ role }: { role: "pm" | "owner" }) {
+  const { title, subtitle, options, selected, select } = useScopeSwitcher(role);
+  const [open, setOpen] = useState(false);
 
   return (
     <div className="relative mb-2">
@@ -153,13 +137,12 @@ function ContextSwitcher({ role }: { role: Role }) {
                 key={opt.id ?? "all"}
                 type="button"
                 onClick={() => {
-                  if (role === "pm") scope.setOwnerId(opt.id);
-                  else scope.setApartmentId(opt.id);
+                  select(opt.id);
                   setOpen(false);
                 }}
                 className={cn(
                   "block w-full truncate rounded-lg px-2.5 py-2 text-left text-[12.5px] text-[#cfd2cd] hover:bg-[#1f2420] hover:text-white",
-                  (role === "pm" ? scope.ownerId : scope.apartmentId) === opt.id && "bg-[#1f2420] text-white",
+                  selected === opt.id && "bg-[#1f2420] text-white",
                 )}
               >
                 {opt.label}
@@ -311,10 +294,10 @@ function AppShellInner({ role, children }: { role: Role; children: React.ReactNo
   const { user, status, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-  const [navOpen, setNavOpen] = useState(false);
+  const [actionsNode, setActionsNode] = useState<HTMLElement | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { openItems } = useOpenItems(role === "owner" ? "OWNER" : "PM");
-  const scope = useScope();
+  const chrome = useMemo(() => ({ actionsNode, openSearch: () => setPaletteOpen(true) }), [actionsNode]);
 
   const { data: allApartments } = useApartments({ enabled: role !== "tenant" });
   const apartments = useScoped(allApartments, apartmentKeys);
@@ -324,10 +307,6 @@ function AppShellInner({ role, children }: { role: Role; children: React.ReactNo
   useEffect(() => {
     if (status === "unauthenticated") router.replace("/login");
   }, [status, router]);
-
-  useEffect(() => {
-    setNavOpen(false);
-  }, [pathname]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -369,15 +348,8 @@ function AppShellInner({ role, children }: { role: Role; children: React.ReactNo
         className="pointer-events-none absolute right-[52px] bottom-[-60px] bg-white opacity-[.04]"
         style={{ width: 70, height: 420, transform: "skewX(-16deg)" }}
       />
-      <div className="relative mb-3 flex items-center justify-between">
-        <Logo />
-        <button
-          onClick={() => setNavOpen(false)}
-          aria-label="Close menu"
-          className="rounded-md p-1 text-[#7a8076] hover:text-white md:hidden"
-        >
-          <XIcon className="h-5 w-5" />
-        </button>
+      <div className="relative mb-3 flex items-center">
+        <Logo href={`/${role}`} />
       </div>
 
       <div className="relative">
@@ -451,40 +423,44 @@ function AppShellInner({ role, children }: { role: Role; children: React.ReactNo
     </div>
   );
 
+  const signOut = () => logout().then(() => router.push("/login"));
+
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[272px_1fr]">
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-sidebar-accent/40 bg-sidebar px-4 py-3 text-sidebar-foreground md:hidden">
-        <Logo compact />
+    <MobileChromeContext.Provider value={chrome}>
+      <div className="min-h-screen md:grid md:grid-cols-[272px_1fr]">
         {role === "tenant" ? (
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary font-heading text-[11px] font-semibold text-white">
-            {initials}
+          <div className="sticky top-0 z-30 flex items-center justify-between border-b border-sidebar-accent/40 bg-sidebar px-4 py-3 text-sidebar-foreground md:hidden">
+            <Logo compact href="/tenant" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary font-heading text-[11px] font-semibold text-white">
+              {initials}
+            </div>
           </div>
         ) : (
-          <button onClick={() => setNavOpen(true)} aria-label="Open menu" className="rounded-md p-1.5 text-[#a9aea6] hover:text-white">
-            <MenuIcon className="h-5 w-5" />
-          </button>
+          <MobileTopBar role={role} pathname={pathname} actionsRef={setActionsNode} />
         )}
+
+        <aside className="sticky top-0 z-50 hidden h-screen w-[272px] bg-[#0a0d0b] md:block">{sidebarBody}</aside>
+
+        {/* The phone padding leaves room for the tab bar; `clip` is only a safety net. */}
+        <main className="min-w-0 max-md:overflow-x-clip max-md:px-4 max-md:pt-[18px] max-md:pb-[calc(var(--tabbar-h)+22px)] md:overflow-auto md:p-8">
+          {children}
+        </main>
+
+        {role === "tenant" ? (
+          <TenantTabBar />
+        ) : (
+          <MobileTabBar
+            role={role}
+            pathname={pathname}
+            userName={`${user.firstName} ${user.lastName}`}
+            initials={initials}
+            onSignOut={signOut}
+          />
+        )}
+
+        <CommandPalette groups={groups} open={paletteOpen} onOpenChange={setPaletteOpen} />
       </div>
-
-      {navOpen && <div className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}
-
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 w-[272px] -translate-x-full bg-[#0a0d0b] transition-transform duration-200 ease-out",
-          "md:sticky md:top-0 md:h-screen md:translate-x-0",
-          role === "tenant" ? "hidden md:flex" : navOpen && "translate-x-0",
-        )}
-      >
-        {sidebarBody}
-      </aside>
-
-      <main className={cn("overflow-auto p-4 sm:p-6 md:p-8", role !== "pm" && "pb-24 sm:pb-24 md:pb-8")}>{children}</main>
-
-      {role === "tenant" && <TenantTabBar />}
-      {role === "owner" && <OwnerTabBar />}
-
-      <CommandPalette groups={groups} open={paletteOpen} onOpenChange={setPaletteOpen} />
-    </div>
+    </MobileChromeContext.Provider>
   );
 }
 
@@ -497,7 +473,7 @@ function TenantTabBar() {
     { label: "Requests", href: "/tenant/maintenance", icon: WrenchIcon },
   ];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-border bg-card md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
       {tabs.map((tab) => {
         const active = pathname === tab.href || pathname.startsWith(tab.href + "/");
         const Icon = tab.icon;
@@ -505,40 +481,6 @@ function TenantTabBar() {
           <Link key={tab.href} href={tab.href} className="flex flex-1 flex-col items-center gap-1 py-2.5">
             {active ? <Slash height={14} /> : <Icon className="h-[18px] w-[18px] text-muted-foreground" />}
             <span className={cn("text-[10.5px]", active ? "font-semibold text-foreground" : "text-muted-foreground")}>{tab.label}</span>
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
-/** Owner phone navigation. The other pages stay reachable from the menu button. */
-function OwnerTabBar() {
-  const pathname = usePathname();
-  const tabs = [
-    { label: "Home", href: "/owner", icon: LayoutDashboardIcon },
-    { label: "Tasks", href: "/owner/tasks", icon: ListChecksIcon },
-    { label: "Apartments", href: "/owner/apartments", icon: Building2Icon },
-    { label: "Payments", href: "/owner/payments", icon: WalletIcon },
-  ];
-  return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 flex h-[72px] items-center justify-around bg-sidebar pb-1.5 md:hidden">
-      {tabs.map((tab) => {
-        // "/owner" is a prefix of every owner route, so Home only matches exactly.
-        const active = pathname === tab.href || (tab.href !== "/owner" && pathname.startsWith(tab.href + "/"));
-        const Icon = tab.icon;
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex flex-1 flex-col items-center gap-[5px] py-2 text-[10.5px]",
-              active ? "font-semibold text-white" : "font-medium text-[#b5bab2]",
-            )}
-          >
-            {active ? <Slash width={5} height={18} /> : <Icon className="h-[18px] w-[18px]" aria-hidden="true" />}
-            {tab.label}
           </Link>
         );
       })}
