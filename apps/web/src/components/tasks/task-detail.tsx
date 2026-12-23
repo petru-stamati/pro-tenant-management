@@ -220,7 +220,8 @@ function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { ta
   }
 
   async function addFiles(list: File[]) {
-    const category = isRenewal ? "RENEWAL" : isSigning ? "CONTRACT" : "OTHER";
+    // RENEWAL files follow the renewal onto the new lease (the API links them); nothing else does.
+    const category = isRenewal ? "RENEWAL" : "OTHER";
     try {
       for (const file of list) await upload.mutateAsync({ file, category, taskId: task.id });
       toast.success(list.length > 1 ? "Files attached" : "File attached");
@@ -317,7 +318,7 @@ function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { ta
               : 0;
   const steps = [
     {
-      title: isRenewal ? "Upload the signed addendum" : "Upload the documents",
+      title: role === "OWNER" ? (isRenewal ? "Signed addendum" : "Documents") : isRenewal ? "Upload the signed addendum" : "Upload the documents",
       body: isRenewal ? "The renewal or extension signed by the tenant." : "The tenant's ID and the contract to sign.",
     },
     {
@@ -369,7 +370,8 @@ function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { ta
     </div>
   );
 
-  const signedFileInput = files.length === 0 && (
+  // Offer the signed copy here unless one will already end up on the lease.
+  const signedFileInput = !(isRenewal && files.some((d) => d.category === "RENEWAL")) && (
     <div className="flex flex-col gap-2">
       <Label htmlFor="signed-file">{isRenewal ? "Signed addendum / extension" : "Signed contract"} — optional</Label>
       <Input id="signed-file" type="file" accept="image/*,application/pdf" onChange={(e) => setSignedFile(e.target.files?.[0] ?? null)} />
@@ -496,7 +498,8 @@ function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { ta
             <h3 className="mb-3 text-[15px] font-semibold">3 steps to {isRenewal ? "renew" : "sign"}</h3>
             <ol className="flex flex-col">
               {steps.map((step, i) => {
-                const done = i < current || (i === 0 && files.length > 0 && current > 0);
+                // Step 1 is only ticked when a file is really there.
+                const done = i === 0 ? task.status === "COMPLETED" || (files.length > 0 && current > 0) : i < current;
                 const active = i === current;
                 return (
                   <li key={step.title} aria-current={active ? "step" : undefined} className="flex gap-3.5">

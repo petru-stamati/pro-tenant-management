@@ -26,9 +26,8 @@ export function PanelHeader({
 }) {
   return (
     <header className="shrink-0 border-b border-divider px-5 pt-[22px] pb-[18px] sm:px-7">
-      <div className="flex flex-wrap items-center gap-2.5">
-        {chips}
-        <span className="flex-1" />
+      <div className="flex items-start gap-2.5">
+        <div className="flex min-h-[34px] min-w-0 flex-1 flex-wrap items-center gap-2.5">{chips}</div>
         {fullPageHref && (
           <Link href={fullPageHref} aria-label="Open full page" title="Open full page" className={iconButton}>
             <Maximize2Icon className="h-[15px] w-[15px]" aria-hidden="true" />
@@ -149,7 +148,7 @@ export function Activity({
 }
 
 export function PanelBody({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto px-5 py-[22px] sm:px-7">{children}</div>;
+  return <div className="flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto px-5 py-[22px] *:shrink-0 sm:px-7">{children}</div>;
 }
 
 export function PanelFooter({ children }: { children: React.ReactNode }) {

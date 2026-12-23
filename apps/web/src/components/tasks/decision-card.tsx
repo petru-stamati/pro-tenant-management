@@ -27,7 +27,7 @@ interface Reply {
   send: (text: string) => Promise<void>;
 }
 
-const primaryButton = "h-11 rounded-[11px] bg-primary px-5 text-[14px] font-semibold text-white hover:bg-primary/90 disabled:opacity-60 md:h-[42px] md:rounded-[10px]";
+const primaryButton = "h-11 rounded-[11px] bg-primary px-3 text-[14px] font-semibold whitespace-nowrap md:px-5 text-white hover:bg-primary/90 disabled:opacity-60 md:h-[42px] md:rounded-[10px]";
 const outlineButton =
   "flex h-11 items-center justify-center rounded-[11px] border border-line-strong bg-card px-[18px] text-[14px] font-medium text-foreground hover:bg-muted/60 disabled:opacity-60 md:h-[42px] md:rounded-[10px]";
 const declineButton = "h-[42px] rounded-[10px] px-3.5 text-[14px] font-medium text-destructive hover:bg-danger-soft disabled:opacity-60";

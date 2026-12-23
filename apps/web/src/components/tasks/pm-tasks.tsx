@@ -174,6 +174,8 @@ export function PmTasks() {
   const hrefFor = (item: WorkItem) => {
     if (item.kind === "invoices") return undefined;
     const params = new URLSearchParams(searchParams.toString());
+    params.delete("task");
+    params.delete("repair");
     params.set(panelParam(item), item.id);
     return `${pathname}?${params}`;
   };
