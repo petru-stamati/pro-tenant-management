@@ -1,7 +1,10 @@
-"use client";
-
-import { TasksBoard } from "@/components/tasks-board";
+import { Suspense } from "react";
+import { PmTasks } from "@/components/tasks/pm-tasks";
 
 export default function PmTasksPage() {
-  return <TasksBoard role="PM" />;
+  return (
+    <Suspense>
+      <PmTasks />
+    </Suspense>
+  );
 }

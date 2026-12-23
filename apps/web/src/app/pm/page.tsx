@@ -8,7 +8,7 @@ import { useNotifications } from "@/hooks/use-notifications";
 import { NeedsAttentionPanel } from "@/components/needs-attention-panel";
 import { RegisterPaymentDialog } from "@/components/payments-board";
 import { OutstandingDrilldownDialog } from "@/components/outstanding-drilldown-dialog";
-import { NewTaskDialog } from "@/components/tasks-board";
+import { NewTaskDialog } from "@/components/tasks/new-task-dialog";
 import { ReviewInvoicesDialog } from "@/components/invoice-upload-review";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";

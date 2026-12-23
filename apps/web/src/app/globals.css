@@ -58,6 +58,8 @@
   --color-info-soft: var(--status-blue-soft);
   --color-danger-soft: var(--status-danger-soft);
   --color-danger-border: var(--status-danger-border);
+  --color-surface-2: var(--surface-2);
+  --color-line-strong: var(--line-strong);
 }
 
 /*
@@ -113,6 +115,8 @@
   --ink-2: #3d423b;
   --faint: #9aa096;
   --divider: #f0f1ee;
+  --surface-2: #fafbf9;
+  --line-strong: #e1e4de;
 }
 
 .dark {
@@ -160,6 +164,8 @@
   --ink-2: #c3c7c0;
   --faint: #7a8076;
   --divider: #1f2420;
+  --surface-2: #191e1a;
+  --line-strong: #333a33;
 }
 
 @layer base {
