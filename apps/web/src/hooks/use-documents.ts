@@ -16,6 +16,7 @@ export interface DocumentItem {
   utilityRecordId?: string | null;
   apartmentInvoiceId?: string | null;
   periodMonth?: string | null;
+  ownerId?: string | null;
   apartment?: { id: string; name: string } | null;
   utilityRecord?: { id: string; periodMonth: string; utilityType: string } | null;
 }
@@ -31,6 +32,7 @@ export function useDocuments(
     taskId?: string;
     unassigned?: boolean;
   } = {},
+  { enabled = true }: { enabled?: boolean } = {},
 ) {
   const query = new URLSearchParams({ pageSize: "50" });
   if (params.apartmentId) query.set("apartmentId", params.apartmentId);
@@ -44,6 +46,7 @@ export function useDocuments(
   return useQuery({
     queryKey: ["documents", params],
     queryFn: () => apiFetch<Paginated<DocumentItem>>(`/documents?${query.toString()}`),
+    enabled,
   });
 }
 

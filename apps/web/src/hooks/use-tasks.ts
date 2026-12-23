@@ -19,6 +19,7 @@ export interface Task {
   apartmentId: string | null;
   tenantId: string | null;
   leaseId: string | null;
+  paymentConfirmationId?: string | null;
   kind: TaskKind;
   title: string;
   description: string;
@@ -31,6 +32,8 @@ export interface Task {
   tenant?: { id: string; firstName: string; lastName: string } | null;
   createdBy?: { id: string; firstName: string; lastName: string; roleId: string };
   comments?: TaskComment[];
+  /** List fetch only — how many files are attached. */
+  _count?: { documents: number };
   lease?: {
     id: string;
     startDate: string;
@@ -94,6 +97,15 @@ export function useUpdateTask(id: string) {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       queryClient.invalidateQueries({ queryKey: ["tasks", "detail", id] });
     },
+  });
+}
+
+/** In-app nudge to whoever holds the task. `notified` is 0 when that side has no login yet. */
+export function useRemindTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<{ id: string; notified: number }>(`/tasks/${id}/remind`, { method: "POST" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
   });
 }
 

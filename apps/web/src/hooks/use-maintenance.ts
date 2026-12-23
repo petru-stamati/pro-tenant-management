@@ -19,6 +19,8 @@ export interface MaintenanceRequestSummary {
   urgent: boolean;
   status: MaintenanceStatus;
   createdAt: string;
+  updatedAt?: string;
+  completedAt?: string | null;
   apartment?: { id: string; ownerId: string; name: string };
   proposals?: MaintenanceProposal[];
   // Only populated when the list is filtered by apartmentId — feeds the
@@ -53,7 +55,14 @@ export interface MaintenanceStatusEvent {
 }
 
 export interface MaintenanceRequestDetail extends MaintenanceRequestSummary {
-  apartment: { id: string; ownerId: string; name: string };
+  apartment: {
+    id: string;
+    ownerId: string;
+    name: string;
+    currentLease?: { tenant: { firstName: string; lastName: string } } | null;
+  };
+  owner?: { companyName: string; contactName: string };
+  reportedBy?: { firstName: string; lastName: string; role: { key: "ADMIN" | "OWNER" | "TENANT" } };
   cancelReason: string | null;
   proposals?: MaintenanceProposal[];
   statusEvents?: MaintenanceStatusEvent[];
@@ -159,6 +168,29 @@ export function useCreateProposal(id: string) {
       description: string;
       lineItems?: LineItemInput[];
     }) => apiFetch(`/maintenance-requests/${id}/proposals`, { method: "POST", body: JSON.stringify(input) }),
+    onSuccess: invalidate,
+  });
+}
+
+/** In-app nudge to the Owner about an unanswered quote. */
+export function useRemindMaintenance() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<{ id: string; notified: number }>(`/maintenance-requests/${id}/remind`, { method: "POST" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}
+
+/** The PM records an approval the Owner gave outside the app. */
+export function useRecordApproval(requestId: string) {
+  const invalidate = useInvalidateRequest(requestId);
+  return useMutation({
+    mutationFn: ({ proposalId, note }: { proposalId: string; note?: string }) =>
+      apiFetch(`/maintenance-requests/${requestId}/proposals/${proposalId}/record-approval`, {
+        method: "POST",
+        body: JSON.stringify({ note }),
+      }),
     onSuccess: invalidate,
   });
 }
