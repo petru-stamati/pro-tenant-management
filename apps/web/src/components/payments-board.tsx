@@ -15,6 +15,8 @@ import { useApartments, useApartment } from "@/hooks/use-apartments";
 import { useOwners } from "@/hooks/use-owners";
 import { apartmentKeys, recordKeys, useScoped } from "@/lib/scope-context";
 import { useDocuments, useUploadDocument, useDeleteDocument } from "@/hooks/use-documents";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { PaymentsMobile, type PaymentFilter } from "@/components/mobile/payments-mobile";
 import { openDocument } from "@/lib/document-viewer";
 import { UploadInvoicesDialog, ReviewInvoicesDialog } from "@/components/invoice-upload-review";
 import { Button } from "@/components/ui/button";
@@ -126,7 +128,8 @@ export function PaymentsBoard({
   const isLoading = apartmentsLoading || invoicesLoading;
   const now = Date.now();
 
-  const [rowFilter, setRowFilter] = useState<"ALL" | "OUTSTANDING" | "OVERDUE" | "NO_INVOICE">("ALL");
+  const [rowFilter, setRowFilter] = useState<PaymentFilter>("ALL");
+  const mobile = useIsMobile();
 
   const kpis = useMemo(() => {
     const invoicedTotal = (invoices?.data ?? []).reduce((sum, inv) => sum + Number(inv.totalAmountRON), 0);
@@ -158,6 +161,71 @@ export function PaymentsBoard({
       return true;
     });
   }, [apartments, invoicesByApartment, outstandingByApartment, rowFilter, now]);
+
+  const dialogs = (
+    <>
+      {uploadFor && (
+        <UploadInvoiceDialog
+          apartmentId={uploadFor.id}
+          apartmentName={uploadFor.name}
+          defaultMonth={month}
+          onClose={() => setUploadFor(null)}
+        />
+      )}
+      {paymentFor && (
+        <RecordPaymentDialog apartmentId={paymentFor.id} apartmentName={paymentFor.name} onClose={() => setPaymentFor(null)} />
+      )}
+      {detailInvoice && (
+        <InvoiceDetailDialog
+          invoice={detailInvoice}
+          canEdit={canRecordPayments}
+          onClose={() => setDetailInvoice(null)}
+        />
+      )}
+      {quickRegister && <RegisterPaymentDialog onClose={() => setQuickRegister(false)} />}
+      {uploadInvoices && <UploadInvoicesDialog onClose={() => setUploadInvoices(false)} />}
+      {reviewInvoices && <ReviewInvoicesDialog onClose={() => setReviewInvoices(false)} />}
+    </>
+  );
+
+  if (mobile) {
+    const [year, m] = month.split("-").map(Number);
+    return (
+      <>
+        <PaymentsMobile
+          role={role}
+          canRecordPayments={canRecordPayments}
+          typeLabel={TYPE_LABEL}
+          monthTitle={new Date(year, m - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}
+          onMonth={(delta) => setMonth((current) => shiftMonth(current, delta))}
+          kpis={kpis}
+          filter={rowFilter}
+          onFilter={setRowFilter}
+          rows={rows.map((a) => {
+            const owed = outstandingByApartment.get(a.id) ?? [];
+            const tenant = a.currentLease?.tenant;
+            return {
+              id: a.id,
+              name: a.name,
+              tenant: tenant ? `${tenant.firstName} ${tenant.lastName}` : null,
+              owner: ownerName(a.ownerId),
+              invoices: invoicesByApartment.get(a.id) ?? [],
+              outstanding: owed.reduce((sum, inv) => sum + Number(inv.outstandingAmountRON), 0),
+              overdue: owed.filter((inv) => new Date(inv.dueDate).getTime() < now).length,
+            };
+          })}
+          isLoading={isLoading}
+          onRegister={() => setQuickRegister(true)}
+          onAssign={() => setReviewInvoices(true)}
+          onUploadInvoices={() => setUploadInvoices(true)}
+          onInvoice={setDetailInvoice}
+          onUpload={setUploadFor}
+          onRecord={setPaymentFor}
+        />
+        {dialogs}
+      </>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1200px]">
@@ -350,27 +418,7 @@ export function PaymentsBoard({
         )}
       </div>
 
-      {uploadFor && (
-        <UploadInvoiceDialog
-          apartmentId={uploadFor.id}
-          apartmentName={uploadFor.name}
-          defaultMonth={month}
-          onClose={() => setUploadFor(null)}
-        />
-      )}
-      {paymentFor && (
-        <RecordPaymentDialog apartmentId={paymentFor.id} apartmentName={paymentFor.name} onClose={() => setPaymentFor(null)} />
-      )}
-      {detailInvoice && (
-        <InvoiceDetailDialog
-          invoice={detailInvoice}
-          canEdit={canRecordPayments}
-          onClose={() => setDetailInvoice(null)}
-        />
-      )}
-      {quickRegister && <RegisterPaymentDialog onClose={() => setQuickRegister(false)} />}
-      {uploadInvoices && <UploadInvoicesDialog onClose={() => setUploadInvoices(false)} />}
-      {reviewInvoices && <ReviewInvoicesDialog onClose={() => setReviewInvoices(false)} />}
+      {dialogs}
     </div>
   );
 }
@@ -1150,16 +1198,21 @@ function RecordPaymentDialog({
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
 
-          <div className="flex items-center justify-between rounded-md bg-accent/40 px-3 py-2">
+          <div className="flex items-center justify-between rounded-md bg-accent/40 px-3 py-2 max-md:hidden">
             <span className="text-[13px] text-muted-foreground">Total payment</span>
             <span className="font-mono-tabular font-mono text-[18px] font-semibold">{formatRON(total)}</span>
           </div>
 
           {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
           <DialogFooter>
+            {/* Buttons stack bottom-up on a phone, so this lands above the button. */}
             <Button type="submit" disabled={saving || total <= 0}>
               {saving ? "Saving…" : "Record payment"}
             </Button>
+            <div className="flex items-baseline justify-between md:hidden">
+              <span className="text-[13px] text-muted-foreground">Total payment</span>
+              <span className="font-mono-tabular font-mono text-[18px] font-semibold whitespace-nowrap">{formatRON(total)}</span>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>
