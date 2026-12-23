@@ -57,7 +57,16 @@ export function DropZone({
       </span>
       <span className="flex-1">
         <span className="block text-[13.5px] font-semibold">
-          {disabled ? "Uploading…" : label} {!disabled && <span className="text-accent-foreground underline">browse</span>}
+          {disabled ? (
+            "Uploading…"
+          ) : (
+            <>
+              <span className="md:hidden">Tap to upload</span>
+              <span className="max-md:hidden">
+                {label} <span className="text-accent-foreground underline">browse</span>
+              </span>
+            </>
+          )}
         </span>
         <span className="mt-0.5 block text-[12px] text-muted-foreground">{hint}</span>
       </span>

@@ -10,8 +10,13 @@ import {
   ChevronDownIcon,
   CircleCheckIcon,
   LayersIcon,
+  PlusIcon,
   SearchIcon,
 } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { MobileTopActions, TopBarButton } from "@/components/mobile/chrome-context";
+import { TaskCard, TaskCardSkeletons } from "@/components/mobile/task-card";
+import { mButton, mTitle } from "@/components/mobile/parts";
 import { useWorkItems } from "@/hooks/use-work-items";
 import { useOwners } from "@/hooks/use-owners";
 import { useSendReminder } from "@/hooks/use-send-reminder";
@@ -71,6 +76,8 @@ export function PmTasks() {
   const [showOlder, setShowOlder] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const mobile = useIsMobile();
 
   function setParam(name: string, value: string | null, mode: "push" | "replace" = "replace") {
     const params = new URLSearchParams(searchParams.toString());
@@ -225,6 +232,170 @@ export function PmTasks() {
 
   const nothingForMe = !isLoading && (view === null || view === "mine") && mine.length === 0;
   const scopedOwner = scope?.ownerId ? ownerName(scope.ownerId) : "All owners";
+
+  if (mobile) {
+    // The phone always shows one of the three lists; "needs you" unless told otherwise.
+    const tab: View = view ?? "mine";
+    const rows = tab === "mine" ? mine : tab === "others" ? others : done;
+    const card = (item: WorkItem) => (
+      <TaskCard
+        key={item.key}
+        item={item}
+        href={hrefFor(item)}
+        selecting={chosen.length > 0}
+        selected={selected.has(item.key)}
+        onToggle={tab !== "done" && item.kind !== "invoices" ? () => toggle(item.key, !selected.has(item.key)) : undefined}
+        onOpen={() => openItem(item)}
+        onAction={() => (item.state === "open" ? runAction(item) : openItem(item))}
+        busy={item.action?.kind === "remind" && reminding}
+      />
+    );
+    const batchIn = batch && batch.filter((i) => (tab === "mine" ? i.party === "You" : i.party !== "You"));
+
+    return (
+      <div className={cn("flex flex-col gap-3.5", chosen.length > 0 && "pb-16")}>
+        <MobileTopActions>
+          <TopBarButton aria-label="Search tasks" aria-expanded={searching} onClick={() => setSearching((v) => (v ? (setQuery(""), false) : true))}>
+            <SearchIcon />
+          </TopBarButton>
+          <NewTaskDialog
+            role="PM"
+            trigger={
+              <TopBarButton aria-label="New task" className="!bg-primary !text-white">
+                <PlusIcon />
+              </TopBarButton>
+            }
+          />
+        </MobileTopActions>
+
+        <div>
+          <h1 className={mTitle}>Tasks</h1>
+          <p className="mt-1 text-[13.5px] text-muted-foreground">
+            {open.length} open · <b className="font-semibold text-foreground">{open.filter((i) => i.party === "You").length} need you</b>
+            {open.length > 0 && <> · oldest {oldestDays} days</>}
+          </p>
+        </div>
+
+        {searching && (
+          <input
+            type="search"
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search task, apartment, tenant"
+            placeholder="Task, apartment, tenant…"
+            className="h-11 rounded-xl border border-line-strong bg-card px-3.5"
+          />
+        )}
+
+        <div role="tablist" className="grid grid-cols-3 gap-1 rounded-[13px] bg-[#e8eae5] p-1 dark:bg-muted">
+          {(
+            [
+              ["mine", `Needs you · ${counts.mine}`],
+              ["others", `Waiting · ${counts.others}`],
+              ["done", "Done"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => {
+                setSelected(new Set());
+                setParam("view", id);
+              }}
+              className={cn(
+                "relative h-9 rounded-[10px] text-[13px] whitespace-nowrap after:absolute after:-inset-y-1 after:inset-x-0",
+                tab === id ? "bg-card font-semibold shadow-sm" : "font-medium text-ink-2",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* The one row that is allowed to scroll sideways. */}
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
+          {(["all", ...TYPES] as const).map((t) => {
+            const inTab = (i: WorkItem) => (tab === "done" ? i.state !== "open" && isRecent(i) : i.state === "open" && (tab === "mine") === (i.party === "You"));
+            const n = searched.filter((i) => inTab(i) && (t === "all" || i.type === t)).length;
+            if (t === "generic" && n === 0 && type !== t) return null;
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={type === t}
+                onClick={() => setType(t)}
+                className={cn(
+                  "relative flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium whitespace-nowrap after:absolute after:-inset-y-1.5 after:inset-x-0",
+                  type === t ? "border-foreground bg-foreground text-background" : "border-line-strong bg-card text-ink-2",
+                )}
+              >
+                {t === "all" ? "All" : TASK_TYPE[t].plural}
+                <span className={cn("font-mono text-[11px]", type === t ? "text-background/70" : "text-muted-foreground")}>{n}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {batchIn && batchIn.length >= BATCH_MINIMUM && tab !== "done" && type === "all" && (
+          <div className="flex items-center gap-2.5 rounded-xl border border-[#f1dcc2] bg-warning-soft py-2.5 pr-3 pl-3.5 text-[13px] leading-[1.35] text-[#5c3a10] dark:border-warning-ink/30 dark:text-warning-ink">
+            <LayersIcon className="h-[17px] w-[17px] shrink-0 text-warning-ink" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <b className="font-semibold">
+                {batchIn.length} {batchNoun}
+              </b>
+              , all {taskAge(batchIn[0].createdAt).days} days old
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelected(new Set(batchIn.map((i) => i.key)))}
+              className={cn(mButton("outline", "sm"), "border-warning-ink text-[#7a4510] dark:text-warning-ink")}
+            >
+              Select {batchIn.length}
+            </button>
+          </div>
+        )}
+
+        {isLoading ? (
+          <TaskCardSkeletons />
+        ) : (
+          <>
+            {rows.map(card)}
+            {rows.length === 0 && (
+              <p className="rounded-2xl border border-border bg-card px-4 py-6 text-[14px] text-muted-foreground">
+                {tab === "mine" ? "Nothing needs you right now." : tab === "others" ? "Nothing is waiting on anyone else." : "Nothing finished lately."}
+              </p>
+            )}
+            {tab === "done" && olderDone.length > 0 && (
+              <button type="button" onClick={() => setShowOlder((v) => !v)} className={mButton("outline")}>
+                {showOlder ? "Hide older" : `Show ${olderDone.length} older`}
+              </button>
+            )}
+          </>
+        )}
+
+        {chosen.length > 0 && (
+          <div className="fixed inset-x-0 bottom-[var(--tabbar-h)] z-30 flex items-center gap-2 bg-foreground px-4 py-2.5 text-background">
+            <span className="flex-1 text-[13px] font-semibold whitespace-nowrap">{chosen.length} selected</span>
+            <button type="button" disabled={bulkBusy || toRemind.length === 0} onClick={bulkRemind} className="h-11 rounded-lg border border-background/25 px-3 text-[13px] font-medium disabled:opacity-40">
+              Remind
+            </button>
+            <button type="button" disabled={bulkBusy || toComplete.length === 0} onClick={bulkComplete} className="h-11 rounded-lg border border-background/25 px-3 text-[13px] font-medium disabled:opacity-40">
+              Mark done
+            </button>
+            <button type="button" onClick={() => setSelected(new Set())} className="h-11 px-1.5 text-[13px] font-medium underline">
+              Clear
+            </button>
+          </div>
+        )}
+
+        <TaskPanel selection={selection} role="PM" onClose={closePanel} />
+        {assigning && <ReviewInvoicesDialog onClose={() => setAssigning(false)} />}
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-5 lg:px-2">

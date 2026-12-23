@@ -18,6 +18,7 @@ import { useDocuments, useUploadDocument, useDeleteDocument } from "@/hooks/use-
 import { openDocument } from "@/lib/document-viewer";
 import { useSendReminder } from "@/hooks/use-send-reminder";
 import { useAuth } from "@/lib/auth-context";
+import { useIsMobile } from "@/hooks/use-is-mobile";
 import { TASK_STATUS_LABEL } from "@/hooks/use-open-items";
 import { CreateMaintenanceRequestDialog } from "@/components/create-maintenance-request-dialog";
 import { Button } from "@/components/ui/button";
@@ -93,6 +94,7 @@ const KIND_LABEL: Record<Task["kind"], string> = {
 
 function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { task: Task }) {
   const { user } = useAuth();
+  const mobile = useIsMobile();
   const queryClient = useQueryClient();
   const { data: owners } = useOwners();
   const update = useUpdateTask(task.id);
@@ -290,7 +292,7 @@ function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { ta
     const endsIn = calendarDaysBetween(new Date(), task.lease.endDate);
     if (tenant) facts.push({ label: "Tenant", value: tenant });
     facts.push({
-      label: "Lease ends",
+      label: endsIn < 0 ? "Lease ended" : "Lease ends",
       value: dateFormatter.format(new Date(task.lease.endDate)),
       note: relativeDays(task.lease.endDate),
       alert: !closed && endsIn < 30,
@@ -351,7 +353,7 @@ function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { ta
                 type="button"
                 onClick={() => removeFile(d.id, d.fileName)}
                 aria-label={`Remove ${d.fileName}`}
-                className="rounded-md p-1 text-muted-foreground hover:bg-danger-soft hover:text-destructive"
+                className="rounded-md p-1 text-muted-foreground hover:bg-danger-soft hover:text-destructive max-md:flex max-md:h-11 max-md:w-9 max-md:items-center max-md:justify-center"
               >
                 <Trash2Icon className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -363,7 +365,8 @@ function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { ta
         <DropZone
           label={isRenewal ? "Drop the PDF here or" : "Drop files here or"}
           hint="PDF, JPG or PNG · up to 10 MB"
-          accept="application/pdf,image/jpeg,image/png"
+          // On a phone this also offers the camera.
+          accept={mobile ? "application/pdf,image/*" : "application/pdf,image/jpeg,image/png"}
           disabled={upload.isPending}
           onFiles={addFiles}
         />
@@ -564,9 +567,11 @@ function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { ta
 
       <PanelFooter>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<button type="button" className={moreButtonClass} />}>
+          <DropdownMenuTrigger
+            render={<button type="button" aria-label="More actions" className={cn(moreButtonClass, "max-md:h-12 max-md:w-12 max-md:justify-center max-md:px-0")} />}
+          >
             <EllipsisIcon className="h-4 w-4" aria-hidden="true" />
-            More
+            <span className="max-md:hidden">More</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" className="w-auto min-w-48">
             {canAddRepair && <DropdownMenuItem onClick={() => setDialog("repair")}>Add a repair</DropdownMenuItem>}
@@ -595,19 +600,20 @@ function TaskDetailBody({ task, role, variant, onClose }: TaskDetailProps & { ta
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-        <span id="primary-hint" className="min-w-0 flex-1 text-right text-[12px] text-muted-foreground">
+        <span id="primary-hint" className="min-w-0 flex-1 text-right text-[12px] text-muted-foreground max-md:hidden">
           {primary?.hint}
         </span>
         {primary && (
-          <span title={primary.hint}>
+          <span title={primary.hint} className="max-md:min-w-0 max-md:flex-1">
             <button
               type="button"
               onClick={primary.run}
               disabled={primary.disabled || busy}
               aria-describedby={primary.hint ? "primary-hint" : undefined}
-              className={footerPrimaryClass}
+              className={cn(footerPrimaryClass, "max-md:h-12 max-md:w-full max-md:rounded-xl")}
             >
-              {primary.label}
+              {/* On the phone a button that can't be used yet says what is missing. */}
+              {mobile ? (primary.hint ?? primary.label) : primary.label}
             </button>
           </span>
         )}
