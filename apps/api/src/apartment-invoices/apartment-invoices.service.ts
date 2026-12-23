@@ -31,6 +31,8 @@ export class ApartmentInvoicesService {
           apartment: { include: { currentLease: { include: { tenant: true } } } },
           documents: true,
           applications: {
+            // Payments deleted as mistakes must not stay in the history.
+            where: { paymentConfirmation: { deletedAt: null } },
             orderBy: { createdAt: 'desc' },
             include: { paymentConfirmation: { include: { documents: true } } },
           },

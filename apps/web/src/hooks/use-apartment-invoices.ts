@@ -15,6 +15,7 @@ export interface PaymentApplicationWithConfirmation {
   amountRON: string;
   paymentConfirmation: {
     id: string;
+    totalAmountRON: string;
     paymentDate: string;
     paymentMethod: "CASH" | "BANK_TRANSFER" | "CREDIT";
     notes: string | null;

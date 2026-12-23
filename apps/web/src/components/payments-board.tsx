@@ -10,7 +10,7 @@ import {
   type ApartmentInvoice,
   type ApartmentInvoiceType,
 } from "@/hooks/use-apartment-invoices";
-import { useCreatePaymentConfirmation, type PaymentMethod } from "@/hooks/use-payment-confirmations";
+import { useCreatePaymentConfirmation, useDeletePaymentConfirmation, type PaymentMethod } from "@/hooks/use-payment-confirmations";
 import { useApartments, useApartment } from "@/hooks/use-apartments";
 import { useOwners } from "@/hooks/use-owners";
 import { apartmentKeys, recordKeys, useScoped } from "@/lib/scope-context";
@@ -543,6 +543,8 @@ export function InvoiceDetailDialog({
   const upload = useUploadDocument();
   const update = useUpdateApartmentInvoice();
   const deleteDocument = useDeleteDocument();
+  const deletePayment = useDeletePaymentConfirmation();
+  const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const [type, setType] = useState<ApartmentInvoiceType>(invoice.type);
   const [invoiceNumber, setInvoiceNumber] = useState(invoice.invoiceNumber ?? "");
   const [issueDate, setIssueDate] = useState(invoice.issueDate.slice(0, 10));
@@ -588,6 +590,16 @@ export function InvoiceDetailDialog({
       toast.success("Document deleted");
     } catch {
       toast.error("Could not delete document");
+    }
+  }
+
+  async function handleDeletePayment(id: string) {
+    try {
+      await deletePayment.mutateAsync(id);
+      toast.success("Payment deleted. You can now record the correct one.");
+      onClose(); // the dialog was opened with the old figures
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not delete the payment");
     }
   }
 
@@ -714,9 +726,40 @@ export function InvoiceDetailDialog({
                         {dateFormatter.format(new Date(app.paymentConfirmation.paymentDate))}
                       </span>
                     </div>
-                    <div className="mt-0.5 text-muted-foreground">
+                    <div className="mt-0.5 flex items-center justify-between gap-2 text-muted-foreground">
                       {PAYMENT_METHOD_LABEL[app.paymentConfirmation.paymentMethod] ?? app.paymentConfirmation.paymentMethod}
+                      {canEdit && confirmingDelete !== app.paymentConfirmation.id && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingDelete(app.paymentConfirmation.id)}
+                          className="-my-1 min-h-9 shrink-0 rounded-md px-2 font-medium text-destructive hover:bg-destructive/10"
+                        >
+                          Delete payment
+                        </button>
+                      )}
                     </div>
+                    {confirmingDelete === app.paymentConfirmation.id && (
+                      <div role="alert" className="mt-2 rounded-md bg-destructive/10 p-2.5">
+                        <p>
+                          Delete this {formatRON(app.paymentConfirmation.totalAmountRON)} payment? Every invoice it covered
+                          will be owed again. Attached files stay in Documents.
+                        </p>
+                        <div className="mt-2 flex justify-end gap-2">
+                          <Button type="button" variant="outline" size="sm" onClick={() => setConfirmingDelete(null)}>
+                            Keep it
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            disabled={deletePayment.isPending}
+                            onClick={() => handleDeletePayment(app.paymentConfirmation.id)}
+                          >
+                            {deletePayment.isPending ? "Deleting…" : "Delete payment"}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                     {app.paymentConfirmation.documents && app.paymentConfirmation.documents.length > 0 && (
                       <div className="mt-1.5 flex flex-col gap-1">
                         {app.paymentConfirmation.documents.map((d) => (

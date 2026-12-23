@@ -42,7 +42,7 @@ function makePrisma(
     },
     paymentConfirmation: {
       create: jest.fn(async (args: { data: Record<string, unknown> }) => ({ id: 'pc-1', ...args.data })),
-      delete: jest.fn(async () => ({ success: true })),
+      updateMany: jest.fn(async () => ({ count: 1 })),
     },
     apartment: {
       findFirst: jest.fn(async () => apartment),
@@ -58,6 +58,7 @@ function makePrisma(
       }),
     },
     task: {
+      updateMany: jest.fn(async () => ({ count: 0 })),
       create: jest.fn(async (args: { data: Record<string, unknown> }) => ({ id: 'task-1', ...args.data })),
     },
   };
@@ -336,5 +337,23 @@ describe('PaymentConfirmationsService.remove', () => {
     await service.remove('pc-1');
 
     expect(prisma.apartment.creditBalanceRON).toBe(0);
+  });
+
+  it('refuses when the credit it created has already been used elsewhere', async () => {
+    const prisma = makePrisma({ inv: makeInvoice() }, { creditBalanceRON: 100 });
+    (prisma.client as unknown as { paymentConfirmation: { findFirst: jest.Mock } }).paymentConfirmation = {
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'pc-1',
+        apartmentId: 'apt-1',
+        paymentMethod: 'BANK_TRANSFER',
+        totalAmountRON: 800,
+        creditContributionRON: 300,
+        applications: [{ invoiceId: 'inv', amountRON: 500 }],
+      }),
+    };
+    const service = new PaymentConfirmationsService(prisma as never, makePermissions() as never);
+
+    await expect(service.remove('pc-1')).rejects.toThrow(BadRequestException);
+    expect(prisma.apartment.creditBalanceRON).toBe(100);
   });
 });

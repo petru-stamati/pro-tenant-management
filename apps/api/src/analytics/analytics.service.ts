@@ -43,19 +43,19 @@ export class AnalyticsService {
       this.prisma.client.apartment.count({ where: { ownerId, status: 'OCCUPIED' } }),
       this.prisma.client.lease.findMany({ where: { ownerId, status: 'ACTIVE' }, select: { rentAmountEUR: true } }),
       this.prisma.client.rentPayment.aggregate({
-        where: { ownerId, status: { in: ['UNPAID', 'PARTIALLY_PAID', 'LATE'] } },
+        where: { deletedAt: null, ownerId, status: { in: ['UNPAID', 'PARTIALLY_PAID', 'LATE'] } },
         _sum: { outstandingAmountEUR: true },
       }),
       this.prisma.client.apartmentInvoice.aggregate({
-        where: { ownerId, status: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
+        where: { deletedAt: null, ownerId, status: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
         _sum: { outstandingAmountRON: true },
       }),
       this.prisma.client.paymentConfirmation.aggregate({
-        where: { ownerId, paymentDate: this.currentMonthRange() },
+        where: { deletedAt: null, ownerId, paymentDate: this.currentMonthRange() },
         _sum: { totalAmountRON: true },
       }),
       this.prisma.client.apartmentInvoice.aggregate({
-        where: { ownerId, periodMonth: this.currentMonthRange() },
+        where: { deletedAt: null, ownerId, periodMonth: this.currentMonthRange() },
         _sum: { totalAmountRON: true },
       }),
       this.prisma.client.maintenanceRequest.count({
@@ -110,19 +110,19 @@ export class AnalyticsService {
       this.prisma.client.apartment.count({ where: { ...ownerFilter, status: 'OCCUPIED' } }),
       this.prisma.client.lease.findMany({ where: { ...ownerFilter, status: 'ACTIVE' }, select: { rentAmountEUR: true } }),
       this.prisma.client.rentPayment.aggregate({
-        where: { ...ownerFilter, status: { in: ['UNPAID', 'PARTIALLY_PAID', 'LATE'] } },
+        where: { deletedAt: null, ...ownerFilter, status: { in: ['UNPAID', 'PARTIALLY_PAID', 'LATE'] } },
         _sum: { outstandingAmountEUR: true },
       }),
       this.prisma.client.apartmentInvoice.aggregate({
-        where: { ...ownerFilter, status: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
+        where: { deletedAt: null, ...ownerFilter, status: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
         _sum: { outstandingAmountRON: true },
       }),
       this.prisma.client.paymentConfirmation.aggregate({
-        where: { ...ownerFilter, paymentDate: this.currentMonthRange() },
+        where: { deletedAt: null, ...ownerFilter, paymentDate: this.currentMonthRange() },
         _sum: { totalAmountRON: true },
       }),
       this.prisma.client.apartmentInvoice.aggregate({
-        where: { ...ownerFilter, periodMonth: this.currentMonthRange() },
+        where: { deletedAt: null, ...ownerFilter, periodMonth: this.currentMonthRange() },
         _sum: { totalAmountRON: true },
       }),
       this.prisma.client.maintenanceRequest.count({
@@ -130,7 +130,7 @@ export class AnalyticsService {
       }),
       this.prisma.client.lease.groupBy({
         by: ['ownerId'],
-        where: { ...ownerFilter, status: 'ACTIVE' },
+        where: { deletedAt: null, ...ownerFilter, status: 'ACTIVE' },
         _sum: { rentAmountEUR: true },
       }),
     ]);
@@ -164,7 +164,7 @@ export class AnalyticsService {
     if (groupBy === 'owner') {
       const grouped = await this.prisma.client.lease.groupBy({
         by: ['ownerId'],
-        where: { status: 'ACTIVE' },
+        where: { deletedAt: null, status: 'ACTIVE' },
         _sum: { rentAmountEUR: true },
       });
       const owners = await this.prisma.client.owner.findMany({

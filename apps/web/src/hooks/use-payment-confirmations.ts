@@ -54,6 +54,19 @@ export interface CreatePaymentConfirmationInput {
   autoApplyAmountRON?: number;
 }
 
+/** Takes back a payment recorded by mistake; its invoices are owed again. */
+export function useDeletePaymentConfirmation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch(`/payment-confirmations/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      for (const key of ["payment-confirmations", "apartment-invoices", "analytics", "tasks", "apartments", "apartment"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    },
+  });
+}
+
 export function useCreatePaymentConfirmation() {
   const queryClient = useQueryClient();
   return useMutation({

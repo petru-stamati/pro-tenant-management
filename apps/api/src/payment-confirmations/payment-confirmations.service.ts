@@ -166,17 +166,50 @@ export class PaymentConfirmationsService {
     });
   }
 
+  /**
+   * Takes back a payment that was recorded by mistake. The invoices it touched
+   * return to what they owed before. Nothing is erased: the record is only
+   * marked as deleted, and any proof-of-transfer file stays in Documents.
+   */
   async remove(id: string) {
     const confirmation = await this.prisma.client.paymentConfirmation.findFirst({
       where: { id },
       include: { applications: true },
     });
-    if (!confirmation) throw new NotFoundException('Payment confirmation not found');
+    if (!confirmation) throw new NotFoundException('Payment not found');
 
-    // Reversing a confirmation un-applies every one of its applications from
-    // the invoices it touched — otherwise a deleted confirmation would leave
-    // invoices permanently (and silently) marked as paid.
     return this.prisma.client.$transaction(async (tx) => {
+      // Claim it first, so two clicks (or two people) can't reverse it twice.
+      // An update, not delete(): the soft-delete rewrite would run outside this transaction.
+      const claimed = await tx.paymentConfirmation.updateMany({
+        where: { id, deletedAt: null },
+        data: { deletedAt: new Date() },
+      });
+      if (claimed.count === 0) throw new NotFoundException('Payment not found');
+
+      // Undo what this payment did to the apartment's credit: give back credit
+      // it used up, or take back the credit an overpayment created.
+      if (confirmation.paymentMethod === 'CREDIT') {
+        await tx.apartment.update({
+          where: { id: confirmation.apartmentId },
+          data: { creditBalanceRON: { increment: Number(confirmation.totalAmountRON) } },
+        });
+      } else if (Number(confirmation.creditContributionRON) > 0) {
+        const credit = Number(confirmation.creditContributionRON);
+        const apartment = await tx.apartment.findFirst({ where: { id: confirmation.apartmentId } });
+        const available = Number(apartment?.creditBalanceRON ?? 0);
+        if (credit > available + EPSILON) {
+          throw new BadRequestException(
+            `${credit} RON of this payment became credit that has since been used on a later invoice. ` +
+              'Delete that "Applied from credit balance" payment first, then delete this one.',
+          );
+        }
+        await tx.apartment.update({
+          where: { id: confirmation.apartmentId },
+          data: { creditBalanceRON: { decrement: credit } },
+        });
+      }
+
       for (const app of confirmation.applications) {
         const invoice = await tx.apartmentInvoice.findFirst({ where: { id: app.invoiceId } });
         if (!invoice) continue;
@@ -192,24 +225,12 @@ export class PaymentConfirmationsService {
         });
       }
 
-      // Undo whatever this confirmation did to the apartment's standing
-      // credit balance: give back credit it consumed (paymentMethod CREDIT),
-      // or take back credit it created (creditContributionRON > 0).
-      if (confirmation.paymentMethod === 'CREDIT') {
-        await tx.apartment.update({
-          where: { id: confirmation.apartmentId },
-          data: { creditBalanceRON: { increment: Number(confirmation.totalAmountRON) } },
-        });
-      } else if (Number(confirmation.creditContributionRON) > 0) {
-        const apartment = await tx.apartment.findFirst({ where: { id: confirmation.apartmentId } });
-        const decrement = Math.min(Number(confirmation.creditContributionRON), Number(apartment?.creditBalanceRON ?? 0));
-        await tx.apartment.update({
-          where: { id: confirmation.apartmentId },
-          data: { creditBalanceRON: { decrement } },
-        });
-      }
+      // The "hand over this cash" task no longer applies, unless it was already done.
+      await tx.task.updateMany({
+        where: { paymentConfirmationId: id, status: { notIn: ['COMPLETED', 'CANCELLED'] } },
+        data: { status: 'CANCELLED' },
+      });
 
-      await tx.paymentConfirmation.delete({ where: { id } });
       return { success: true };
     });
   }
